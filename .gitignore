@@ -10,7 +10,9 @@
 *.log.*
 
 /.vscode/
-notebook/
+/notebook/
+/.obsidian/
+Gemfile
 
 node_modules/
 .sass-cache/
@@ -26,3 +28,13 @@ Gemfile.lock
 _site/
 .jekyll-metadata
 .jekyll-cache/
+
+# audio_mix 编译产物与试听输出
+/tools/audio_mix
+/tools/audio_mix.exe
+/tools/audio_mix_out/
+
+# 本地工作文件
+/.workbuddy/
+/audio-合集.html
+/tools/audio_mix.c

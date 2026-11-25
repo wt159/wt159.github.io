@@ -197,6 +197,7 @@ exclude:
   - jekyll-text-theme.gemspec
   - package-lock.json
   - package.json
+  - /tools/audio_mix_out
   - /docs
   - /node_modules
   - /screenshots
