@@ -36,5 +36,8 @@ _site/
 
 # 本地工作文件
 /.workbuddy/
+
+# 项目级 agent skills（vendor，用 git pull 自更新）
+/.agents/
 /audio-合集.html
 /tools/audio_mix.c
