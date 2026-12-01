@@ -64,9 +64,9 @@ That root config is what decides what gets published: it excludes
 `AGENTS.md`, `/docs`, `/test`, `/vendor`, and the gem/Node tooling files.
 There is no publishing workflow. The former
 `.github/workflows/gh-pages.yml` built the demo site with `docs/_config.yml`
-and pushed it to a `gh-pages` branch that was never the Pages source; it was
-removed on 2026-12-01, and that branch is now only a stale snapshot.
-`.travis.yml` is an inert leftover of the same dead path.
+and pushed it to a `gh-pages` branch that was never the Pages source. Both it
+and `.travis.yml` (the same dead path from the Travis era) were removed on
+2026-12-01, together with the stale `gh-pages` branch.
 
 `docs/_config.yml` targets the upstream demo site and excludes the root
 `_posts/` and `index.html`; it only matters for `npm run demo-*` local preview.
