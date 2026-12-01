@@ -583,9 +583,21 @@
     return text.replace(/^-/, '−');
   }
 
+  function levelText(value, digits, unit) {
+    if (!isFinite(value)) return '−∞ ' + unit;
+    return minus(value.toFixed(digits)) + ' ' + unit;
+  }
+
   function dbText(value, digits) {
-    if (!isFinite(value)) return '−∞ dB';
-    return minus(value.toFixed(digits)) + ' dB';
+    return levelText(value, digits, 'dB');
+  }
+
+  function dbfsText(value) {
+    return levelText(value, 1, 'dBFS');
+  }
+
+  function dbtpText(value) {
+    return levelText(value, 1, 'dBTP');
   }
 
   function residualText(value) {
@@ -670,8 +682,8 @@
     ui.matchGain.textContent = dbText(metrics.matchGainDb, 1);
     ui.clamps.textContent = String(current.clamps);
     ui.clampsNote.textContent = chainById(selectedChain).clampKind + '：' + chainById(selectedChain).clampNote;
-    ui.peak.textContent = dbText(metrics.peakDb, 1);
-    ui.peakNote.textContent = '采样峰（dBFS）；真峰值 ' + dbText(metrics.truePeakDb, 1) + ' dBTP';
+    ui.peak.textContent = dbfsText(metrics.peakDb);
+    ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
     ui.residual.textContent = residualText(metrics.residualDb);
     if (selectedChain === '9') {
       ui.limiterReadout.hidden = false;
@@ -726,7 +738,7 @@
       parts.push('当前设置下 [3] 的互调残差没有比 [1] 差：把幅度从 0 dBFS 往下拉，[1] 先变干净，[3] 不会。');
     }
     parts.push('这个不对称才是重点：[1] 只在超过满量程之后才失真，电平一降就彻底干净；[3] 的失真与电平无关。');
-    parts.push('[9] 真峰值限幅把峰值压到 ' + dbText(result.chains['9'].metrics.truePeakDb, 1) + ' dBTP（ceiling −1 dBTP）。');
+    parts.push('[9] 真峰值限幅的输出真峰值落在 ' + dbtpText(result.chains['9'].metrics.truePeakDb) + '（ceiling 取 −1 dBTP）。');
     parts.push('注意口径：本页算的是双音互调残差（文章 §4.4）；文章里那个 4.9 dB 的差距是节目素材上的波形残差（−27.9 vs −23.0 dB），不是同一个数。');
     ui.finding.textContent = parts.join('');
   }
