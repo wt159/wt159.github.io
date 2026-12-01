@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16-bit 双路混音链路对比</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    padding: 18px 14px 44px;
+    background: #f5f6f8;
+    color: #1b1f24;
+    font: 15px/1.68 -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.4; }
+  h2 { margin: 0 0 10px; font-size: 1rem; letter-spacing: .01em; }
+  p { margin: 0 0 10px; }
+  .lead { color: #48515c; }
+  .panel {
+    background: #fff;
+    border: 1px solid #e1e5ea;
+    border-radius: 10px;
+    padding: 14px;
+    margin: 0 0 14px;
+  }
+  .panel > :last-child { margin-bottom: 0; }
+  .note {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    border-left: 3px solid #d2a12a;
+    background: #fdf7e6;
+    border-radius: 0 6px 6px 0;
+    font-size: .88rem;
+    color: #4a4234;
+  }
+  .channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .channel { min-width: 0; }
+  .channel__name { display: block; margin-bottom: 6px; font-weight: 600; }
+  .control {
+    display: grid;
+    grid-template-columns: 3.2em minmax(0, 1fr) 5.4em;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    min-width: 0;
+  }
+  .control label { color: #48515c; font-size: .86rem; }
+  .control output { font-size: .86rem; font-variant-numeric: tabular-nums; text-align: right; color: #1b1f24; }
+  input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: #2563eb; }
+  .chains { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+  .chains legend { padding: 0; }
+  .chip { display: inline-flex; align-items: center; }
+  .chip input { margin: 0 6px 0 0; accent-color: #2563eb; }
+  .chip span {
+    display: inline-block;
+    padding: 6px 11px;
+    border: 1px solid #ccd3db;
+    border-radius: 999px;
+    font-size: .86rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .chip input:checked + span { border-color: #2563eb; background: #eaf1ff; color: #14408f; font-weight: 600; }
+  .chip input:focus-visible + span { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .chain__formula {
+    margin: 12px 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .82rem;
+    line-height: 1.6;
+    color: #2c3440;
+    overflow-wrap: anywhere;
+  }
+  .chain__note { margin: 6px 0 0; font-size: .86rem; color: #48515c; }
+  canvas { display: block; width: 100%; height: 200px; border-radius: 6px; background: #fbfcfd; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; font-size: .82rem; color: #48515c; }
+  .legend__key { display: inline-flex; align-items: center; gap: 6px; }
+  .legend__swatch { width: 18px; height: 0; border-top: 2px solid #2563eb; }
+  .legend__swatch--ref { border-top: 2px solid #b9c2cc; }
+  .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; padding: 0; }
+  .readout { min-width: 0; }
+  .readout dt { margin: 0 0 2px; font-size: .82rem; color: #5b6470; }
+  .readout dd { margin: 0; font-size: 1.06rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .readout dd small { display: block; font-size: .78rem; font-weight: 400; color: #6b747f; line-height: 1.5; }
+  .criteria { margin: 10px 0 0; padding: 0; list-style: none; }
+  .criteria li { margin-bottom: 4px; font-size: .88rem; }
+  .criteria li:last-child { margin-bottom: 0; }
+  .matrix { display: grid; gap: 6px; margin: 12px 0 0; font-size: .84rem; }
+  .matrix__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #f7f8fa;
+  }
+  .matrix__row--head { background: transparent; padding: 0 8px; color: #5b6470; font-size: .8rem; }
+  .matrix__row--current { background: #eaf1ff; box-shadow: inset 0 0 0 1px #b9cdf5; }
+  .matrix__row > span { min-width: 0; overflow-wrap: anywhere; }
+  .matrix__name { font-weight: 600; }
+  .verdict { justify-self: start; padding: 1px 8px; border-radius: 999px; font-size: .8rem; white-space: nowrap; }
+  .verdict--pass { background: #e3f5e9; color: #1c6b3a; }
+  .verdict--fail { background: #fde8e8; color: #a32020; font-weight: 600; }
+  .basis { margin: 12px 0 0; padding: 10px 12px; background: #f7f8fa; border-radius: 6px; font-size: .86rem; line-height: 1.65; }
+  .basis p { margin: 0 0 6px; }
+  .basis p:last-child { margin: 0; }
+  .finding { margin: 12px 0 0; padding: 12px; border: 1px solid #b9cdf5; background: #f2f6ff; border-radius: 8px; font-size: .9rem; line-height: 1.7; }
+  .footer-note { font-size: .82rem; color: #5b6470; margin: 10px 0 0; }
+  .back { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+  a { color: #1f5fd0; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .preset {
+    padding: 7px 12px;
+    font: inherit;
+    font-size: .86rem;
+    color: #14408f;
+    background: #fff;
+    border: 1px solid #b9cdf5;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .preset:active { background: #eaf1ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>16-bit 双路混音链路对比</h1>
+  <p class="lead">同一对正弦输入分别过五条混音链路：波形、匹配增益、削波样本数、峰值电平、双音互调残差一起变。看点是 [3]「防削波」公式一次都不削波，却能比削掉几千个样本的 [1] 更脏。</p>
+
+  <p class="note">本页所有数字都在浏览器里当场算出（简化模型：48 kHz、1 s 稳态双音，默认 1 kHz + 1.5 kHz 各 −4 dBFS），<strong>不是设备实测</strong>。文章的台架数据见正文 §九，它和本页投影的关系写在读数区末尾。</p>
+
+  <section class="panel">
+    <h2>两路输入</h2>
+    <div class="channels">
+      <div class="channel">
+        <span class="channel__name">通道 A</span>
+        <div class="control">
+          <label for="freq1">频率</label>
+          <input type="range" id="freq1" min="200" max="4000" step="50" value="1000">
+          <output id="freq1Out" for="freq1">1000 Hz</output>
+        </div>
+        <div class="control">
+          <label for="amp1">幅度</label>
+          <input type="range" id="amp1" min="-24" max="0" step="1" value="-4">
+          <output id="amp1Out" for="amp1">−4 dBFS</output>
+        </div>
+        <div class="control">
+          <label for="phase1">相位</label>
+          <input type="range" id="phase1" min="0" max="360" step="15" value="0">
+          <output id="phase1Out" for="phase1">0°</output>
+        </div>
+      </div>
+      <div class="channel">
+        <span class="channel__name">通道 B</span>
+        <div class="control">
+          <label for="freq2">频率</label>
+          <input type="range" id="freq2" min="200" max="4000" step="50" value="1500">
+          <output id="freq2Out" for="freq2">1500 Hz</output>
+        </div>
+        <div class="control">
+          <label for="amp2">幅度</label>
+          <input type="range" id="amp2" min="-24" max="0" step="1" value="-4">
+          <output id="amp2Out" for="amp2">−4 dBFS</output>
+        </div>
+        <div class="control">
+          <label for="phase2">相位</label>
+          <input type="range" id="phase2" min="0" max="360" step="15" value="0">
+          <output id="phase2Out" for="phase2">0°</output>
+        </div>
+      </div>
+    </div>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <section class="panel">
+    <fieldset class="chains" id="chains">
+      <legend>混音链路</legend>
+    </fieldset>
+    <p class="chain__formula" id="chainFormula"></p>
+    <p class="chain__note" id="chainNote"></p>
+  </section>
+
+  <section class="panel">
+    <h2>输出叠加波形</h2>
+    <canvas id="wave" width="640" height="200" role="img" aria-label="当前链路输出的叠加波形，与线性叠加参考对照"></canvas>
+    <div class="legend">
+      <span class="legend__key"><span class="legend__swatch"></span>链路输出</span>
+      <span class="legend__key"><span class="legend__swatch legend__swatch--ref"></span>线性叠加参考 a + b</span>
+      <span>窗口：第 10 ms 起 4 ms，虚线为满量程 ±1.0</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>读数</h2>
+    <dl class="readouts">
+      <div class="readout">
+        <dt>匹配增益</dt>
+        <dd><span id="matchGain">…</span><small>RMS 对齐到 −18 dBFS 的衰减量，只衰减不提升</small></dd>
+      </div>
+      <div class="readout">
+        <dt>削波样本数</dt>
+        <dd><span id="clamps">…</span><small id="clampsNote">每 1 s、48000 个样本内的钳位次数</small></dd>
+      </div>
+      <div class="readout">
+        <dt>峰值电平</dt>
+        <dd><span id="peak">…</span><small id="peakNote">采样峰</small></dd>
+      </div>
+      <div class="readout">
+        <dt>双音互调残差</dt>
+        <dd><span id="residual">…</span><small>扣掉最佳常数增益后的残差能量比（文章 §4.4 口径）</small></dd>
+      </div>
+      <div class="readout" id="limiterReadout" hidden>
+        <dt>限幅增益</dt>
+        <dd><span id="limiterGain">…</span><small>平均 / 最小，用于区分「骑乘式压缩」与「算法削波」</small></dd>
+      </div>
+    </dl>
+    <p class="finding" id="finding"></p>
+    <p class="footer-note" id="calibration"></p>
+  </section>
+
+  <section class="panel">
+    <h2>判据（措辞取自文章 §三，结论由判据推导）</h2>
+    <ol class="criteria" id="criteria"></ol>
+    <div class="matrix" id="matrix"></div>
+    <div class="basis">
+      <p id="basisVerdict"></p>
+      <p class="footer-note">文章只定义了这三条判据，正文里没有逐链路的「通过 / 不通过」表（全文「不通过」零次）。上表是<strong>按这三条判据对该链路公式推导</strong>得出的结论，不是文章原文的判定；推导依据写在下面。</p>
+      <p class="footer-note">判据二最容易被忽略：[9] 有记忆，逐样本「输入增大输出不回头」严格讲不成立，这里按「增益只衰减 + 输出有界（ceiling −1 dBTP）」判；判据三按渐近性质判，tanh 这类「原点附近只是接近线性」的曲线不因此不合格。</p>
+    </div>
+    <details open id="derivation">
+      <summary>五条链路的推导依据</summary>
+      <div class="basis" id="basisList"></div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <p class="back">回到文章：<a href="/2026/11/30/16bit双路混音15条链路实测.html#三判据">从硬饱和到 BS.1770-4 真峰值限幅：16-bit 双路混音的 15 条链路实测</a></p>
+  </section>
+
+  <noscript><p class="note">本演示全部靠浏览器内的 JavaScript 计算，禁用脚本时无法显示任何读数。</p></noscript>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---- dsp core begin ---- */
+  var SAMPLE_RATE = 48000;
+  var ANALYSIS_SECONDS = 1;
+  var INT16_MAX = 32767;
+  var INT16_MIN = -32768;
+  var LSB = 1 / 32768;
+  var TARGET_RMS = Math.pow(10, -18 / 20);
+  var TRUE_PEAK_CEILING = Math.pow(10, -1 / 20);
+  var LOOKAHEAD_SECONDS = 0.005;
+  var ATTACK_SECONDS = 0.001;
+  var RELEASE_SECONDS = 0.08;
+
+  // 默认不是文章的双音条件（各 0 dBFS）而是 −4 dBFS：0 dBFS 时 [1] 削掉 37% 的样本，
+  // 两条链路的互调残差反而只差 0.8 dB；退到 −4 dBFS，[1] 的失真随电平消失、[3] 的不消失，
+  // 「削得更少、失真更大」才在读数上直接看得见。文章条件由一个预设按钮一键切回。
+  var PRESETS = [
+    { id: 'demo', label: '演示默认条件（1 kHz + 1.5 kHz，各 −4 dBFS）', input: { freq1: 1000, freq2: 1500, amp1Db: -4, amp2Db: -4, phase1: 0, phase2: 0 } },
+    { id: 'article', label: '切到文章的双音条件（各 0 dBFS）', input: { freq1: 1000, freq2: 1500, amp1Db: 0, amp2Db: 0, phase1: 0, phase2: 0 } }
+  ];
+
+  var DEFAULT_INPUT = PRESETS[0].input;
+  var CHAINS = [
+    {
+      id: '1',
+      label: '[1] 线性相加 + 硬饱和',
+      formula: 'v = a + b（int32），钳到 ±32767 / −32768，out = v / 32768',
+      note: '未过载时这条链路比特级无损，是所有其他链路的参照系；过载段只把峰尖削平。',
+      clampKind: '算法钳位',
+      clampNote: '每 1 s、48000 个样本内触到上下限的次数'
+    },
+    {
+      id: '2',
+      label: '[2] 平均（−6 dB）',
+      formula: 'out = trunc((a + b) / 2) / 32768（整数除法向零截断）',
+      note: '完全线性，但每路固定衰减 6 dB，且电平取决于输入路数——所以它不能当通用混音用。',
+      clampKind: '算法钳位',
+      clampNote: '线性链路，永远碰不到上下限'
+    },
+    {
+      id: '3',
+      label: '[3]「防削波」公式 a + b − ab/M',
+      formula: '同号：v = a + b − ab/M（M 为满量程）；异号：v = a + b',
+      note: '同号时把两路幅度当「软并集」，结果恒不超过满量程；代价是两路都响的区域被大幅压缩。',
+      clampKind: '算法钳位',
+      clampNote: '结果恒不超过满量程，理论上碰不到上下限'
+    },
+    {
+      id: '6',
+      label: '[6] tanh 软饱和',
+      formula: '|x| ≤ 0.5 时 y = x；否则 y = 0.5 + tanh(2(|x| − 0.5)) / 2（k = 2，接点 0.5）',
+      note: '接点以下恒等透传、以上按 tanh 压缩；有界且永不触及满量程，钳位恒为 0。',
+      clampKind: '算法钳位',
+      clampNote: '有界且不触及满量程，理论上碰不到上下限'
+    },
+    {
+      id: '9',
+      label: '[9] 真峰值限幅',
+      formula: '4× 过采样估真峰值（三次插值代替 48 阶 FIR）→ 5 ms 窗口峰 → ceiling −1 dBTP → 前瞻增益 + 兜底钳位',
+      note: '检测域换成真峰值，ceiling 取 −1 dBTP；有记忆，所以它是压缩而不是削波。',
+      clampKind: '兜底钳位',
+      clampNote: '这里统计的是保底钳位，不是算法削波——限幅器靠增益工作'
+    }
+  ];
+
+  var CRITERIA = [
+    { key: 'monotone', name: '单调有界', wording: '单调有界：输入增大时输出不能回头，且输出有上限；' },
+    { key: 'bounded', name: '不放大', wording: '不放大：g(x) = |f(x)| / |x| ≤ 1 对一切 x ≠ 0 成立；' },
+    { key: 'origin', name: '原点近透传', wording: '原点近透传：小信号时 g → 1，作为渐近性质，不要求恒等透传段。' }
+  ];
+
+  var VERDICT = {
+    '1': { monotone: true, bounded: true, origin: true, basis: '[1] 未过载区 y = x，过载区只把 |x| > 1 拽回 1：单调不减、|f| ≤ 1、|f| ≤ |x|，未过载区 g ≡ 1。三条都按曲线直接成立，不需要解释口径。' },
+    '2': { monotone: true, bounded: true, origin: false, basis: '[2] 输出恒等于 (a + b)/2：线性、有界、g ≤ 1，前两条通过；但 g ≡ 0.5 是常数而不是 1，小信号也被砍 6 dB，与「小信号时 g → 1」直接冲突，第三条不通过。' },
+    '3': { monotone: true, bounded: true, origin: true, basis: '[3] 同号时 ∂f/∂a = 1 − b/M ≥ 0（|b| ≤ M）且输出恒不超过 M；异号退化为线性。两路趋零时 ab/M 是高阶小量，f → a + b，g → 1。三条全过——这正是「三条全过 ≠ 安全」的一例。' },
+    '6': { monotone: true, bounded: true, origin: true, basis: '[6] y′ = sech²(k(x − 0.5)) > 0 且 |y| < |x|；|x| ≤ 0.5 段 y = x 恒等，故 g ≡ 1；上界 0.5 + 1/k = 1。三条都通过，且第三条是恒等透传（强于渐近）。' },
+    '9': { monotone: true, bounded: true, origin: true, basis: '[9] 有记忆：单调按「增益只衰减不放大 + 输出有界」判，增益计算机的三个分支均满足 y_G ≤ x_G，另有显式钳位兜底；小信号不触发限幅，增益 → 1。故三条通过。' }
+  };
+
+  function buildInputs(input) {
+    var n = Math.round(SAMPLE_RATE * ANALYSIS_SECONDS);
+    var a = new Int32Array(n);
+    var b = new Int32Array(n);
+    var amp1 = Math.pow(10, input.amp1Db / 20);
+    var amp2 = Math.pow(10, input.amp2Db / 20);
+    var phase1 = (input.phase1 * Math.PI) / 180;
+    var phase2 = (input.phase2 * Math.PI) / 180;
+    var i, t;
+    for (i = 0; i < n; i++) {
+      t = i / SAMPLE_RATE;
+      a[i] = Math.round(amp1 * INT16_MAX * Math.sin(2 * Math.PI * input.freq1 * t + phase1));
+      b[i] = Math.round(amp2 * INT16_MAX * Math.sin(2 * Math.PI * input.freq2 * t + phase2));
+    }
+    return { a: a, b: b };
+  }
+
+  function tanhSoft(x) {
+    var ax = x < 0 ? -x : x;
+    if (ax <= 0.5) return x;
+    var y = 0.5 + Math.tanh(2 * (ax - 0.5)) / 2;
+    return x < 0 ? -y : y;
+  }
+
+  function sampleAt(x, i) {
+    if (i < 0) return x[0];
+    if (i > x.length - 1) return x[x.length - 1];
+    return x[i];
+  }
+
+  // 4× 过采样真峰值估计：Catmull-Rom 三次插值代替文章 §4.5 的 48 阶 4 相 FIR（简化模型）
+  function peakNear(x, i) {
+    var x0 = sampleAt(x, i - 1);
+    var x1 = sampleAt(x, i);
+    var x2 = sampleAt(x, i + 1);
+    var x3 = sampleAt(x, i + 2);
+    var peak = x1 < 0 ? -x1 : x1;
+    var p, t, v;
+    for (p = 1; p < 4; p++) {
+      t = p / 4;
+      v = 0.5 * (2 * x1 + (x2 - x0) * t + (2 * x0 - 5 * x1 + 4 * x2 - x3) * t * t + (3 * x1 - 3 * x2 + x3 - x0) * t * t * t);
+      if (v < 0) v = -v;
+      if (v > peak) peak = v;
+    }
+    return peak;
+  }
+
+  function truePeakOf(x) {
+    var peak = 0;
+    var i, v;
+    for (i = 0; i < x.length; i++) {
+      v = peakNear(x, i);
+      if (v > peak) peak = v;
+    }
+    return peak;
+  }
+
+  function runLimiter(x) {
+    var n = x.length;
+    var look = Math.round(SAMPLE_RATE * LOOKAHEAD_SECONDS);
+    var oversampled = new Float64Array(n);
+    var i;
+    for (i = 0; i < n; i++) oversampled[i] = peakNear(x, i);
+
+    // 前瞻窗口峰的滑动最大值（单调队列）
+    var queue = new Int32Array(n + 1);
+    var head = 0;
+    var tail = 0;
+    var last = look < n - 1 ? look : n - 1;
+    for (i = 0; i <= last; i++) {
+      while (tail > head && oversampled[queue[tail - 1]] <= oversampled[i]) tail--;
+      queue[tail++] = i;
+    }
+
+    var attackStep = 1 / (SAMPLE_RATE * ATTACK_SECONDS);
+    var releaseCoef = 1 - Math.exp(-1 / (SAMPLE_RATE * RELEASE_SECONDS));
+    // 起控从稳态开始：否则前 5 ms 的增益还没降下来，读到的会是启动瞬态而不是限幅器行为
+    var firstPeak = oversampled[queue[head]];
+    var gain = firstPeak > TRUE_PEAK_CEILING ? TRUE_PEAK_CEILING / firstPeak : 1;
+    var targets = new Float64Array(n);
+    for (i = 0; i < n; i++) {
+      var next = i + look;
+      if (next <= n - 1) {
+        while (tail > head && oversampled[queue[tail - 1]] <= oversampled[next]) tail--;
+        queue[tail++] = next;
+      }
+      while (queue[head] < i) head++;
+      var windowPeak = oversampled[queue[head]];
+      var target = windowPeak > TRUE_PEAK_CEILING ? TRUE_PEAK_CEILING / windowPeak : 1;
+      if (target < gain) {
+        gain = target > gain - attackStep ? target : gain - attackStep;
+      } else {
+        gain += (target - gain) * releaseCoef;
+      }
+      targets[i] = gain;
+    }
+
+    var y = new Float64Array(n);
+    var clamps = 0;
+    var gainSum = 0;
+    var gainMin = 1;
+    for (i = 0; i < n; i++) {
+      var applied = targets[i - look > 0 ? i - look : 0];
+      var v = x[i] * applied;
+      if (v > 1) { v = 1; clamps++; } else if (v < -1) { v = -1; clamps++; }
+      y[i] = v;
+      gainSum += applied;
+      if (applied < gainMin) gainMin = applied;
+    }
+    return {
+      y: y,
+      clamps: clamps,
+      gainAvgDb: 20 * Math.log10(gainSum / n),
+      gainMinDb: 20 * Math.log10(gainMin)
+    };
+  }
+
+  function runChain(id, inputs) {
+    var a = inputs.a;
+    var b = inputs.b;
+    var n = a.length;
+    var y = new Float64Array(n);
+    var clamps = 0;
+    var i, v, s1, s2;
+    if (id === '1') {
+      for (i = 0; i < n; i++) {
+        v = a[i] + b[i];
+        if (v > INT16_MAX) { v = INT16_MAX; clamps++; } else if (v < INT16_MIN) { v = INT16_MIN; clamps++; }
+        y[i] = v * LSB;
+      }
+    } else if (id === '2') {
+      for (i = 0; i < n; i++) y[i] = Math.trunc((a[i] + b[i]) / 2) * LSB;
+    } else if (id === '3') {
+      for (i = 0; i < n; i++) {
+        s1 = a[i];
+        s2 = b[i];
+        if (s1 > 0 && s2 > 0) v = s1 + s2 - Math.trunc((s1 * s2) / INT16_MAX);
+        else if (s1 < 0 && s2 < 0) v = s1 + s2 - Math.trunc((s1 * s2) / INT16_MIN);
+        else v = s1 + s2;
+        if (v > INT16_MAX) { v = INT16_MAX; clamps++; } else if (v < INT16_MIN) { v = INT16_MIN; clamps++; }
+        y[i] = v * LSB;
+      }
+    } else if (id === '6') {
+      for (i = 0; i < n; i++) y[i] = tanhSoft((a[i] + b[i]) * LSB);
+    } else if (id === '9') {
+      var x = new Float64Array(n);
+      for (i = 0; i < n; i++) x[i] = (a[i] + b[i]) * LSB;
+      var limited = runLimiter(x);
+      return { y: limited.y, clamps: limited.clamps, gainAvgDb: limited.gainAvgDb, gainMinDb: limited.gainMinDb };
+    }
+    return { y: y, clamps: clamps };
+  }
+
+  function measure(y, inputs) {
+    var n = y.length;
+    var sumSq = 0;
+    var peak = 0;
+    var dot = 0;
+    var refPower = 0;
+    var maxGain = 0;
+    var i, ref, v, g;
+    for (i = 0; i < n; i++) {
+      ref = (inputs.a[i] + inputs.b[i]) * LSB;
+      v = y[i];
+      sumSq += v * v;
+      if (v < 0 ? -v > peak : v > peak) peak = v < 0 ? -v : v;
+      dot += v * ref;
+      refPower += ref * ref;
+      if (ref >= LSB || ref <= -LSB) {
+        g = (v < 0 ? -v : v) / (ref < 0 ? -ref : ref);
+        if (g > maxGain) maxGain = g;
+      }
+    }
+    var gain = refPower > 0 ? dot / refPower : 0;
+    var resid = 0;
+    var scaled = 0;
+    var d;
+    for (i = 0; i < n; i++) {
+      ref = (inputs.a[i] + inputs.b[i]) * LSB;
+      d = y[i] - gain * ref;
+      resid += d * d;
+      scaled += (gain * ref) * (gain * ref);
+    }
+    var rms = Math.sqrt(sumSq / n);
+    var matchGain = rms > 0 ? Math.min(1, TARGET_RMS / rms) : 1;
+    return {
+      rmsDb: 20 * Math.log10(rms),
+      peakDb: 20 * Math.log10(peak),
+      truePeakDb: 20 * Math.log10(truePeakOf(y)),
+      matchGainDb: 20 * Math.log10(matchGain),
+      residualDb: resid > 0 && scaled > 0 ? 10 * Math.log10(resid / scaled) : -Infinity,
+      maxGain: maxGain
+    };
+  }
+
+  function computeAll(input) {
+    var inputs = buildInputs(input);
+    var n = inputs.a.length;
+    var baseline = new Float64Array(n);
+    var i, c, id, run;
+    for (i = 0; i < n; i++) baseline[i] = (inputs.a[i] + inputs.b[i]) * LSB;
+    var result = { input: input, baseline: baseline, chains: {} };
+    for (c = 0; c < CHAINS.length; c++) {
+      id = CHAINS[c].id;
+      run = runChain(id, inputs);
+      result.chains[id] = {
+        y: run.y,
+        clamps: run.clamps,
+        gainAvgDb: run.gainAvgDb,
+        gainMinDb: run.gainMinDb,
+        metrics: measure(run.y, inputs)
+      };
+    }
+    return result;
+  }
+  /* ---- dsp core end ---- */
+
+  var PLOT_START_SECONDS = 0.01;
+  var PLOT_SPAN_SECONDS = 0.004;
+
+  var ui = {
+    chains: document.getElementById('chains'),
+    formula: document.getElementById('chainFormula'),
+    note: document.getElementById('chainNote'),
+    canvas: document.getElementById('wave'),
+    matchGain: document.getElementById('matchGain'),
+    clamps: document.getElementById('clamps'),
+    clampsNote: document.getElementById('clampsNote'),
+    peak: document.getElementById('peak'),
+    peakNote: document.getElementById('peakNote'),
+    residual: document.getElementById('residual'),
+    limiterReadout: document.getElementById('limiterReadout'),
+    limiterGain: document.getElementById('limiterGain'),
+    finding: document.getElementById('finding'),
+    calibration: document.getElementById('calibration'),
+    criteria: document.getElementById('criteria'),
+    matrix: document.getElementById('matrix'),
+    basisVerdict: document.getElementById('basisVerdict'),
+    basisList: document.getElementById('basisList'),
+    presets: document.getElementById('presets')
+  };
+
+  var controls = {
+    freq1: document.getElementById('freq1'),
+    freq2: document.getElementById('freq2'),
+    amp1: document.getElementById('amp1'),
+    amp2: document.getElementById('amp2'),
+    phase1: document.getElementById('phase1'),
+    phase2: document.getElementById('phase2')
+  };
+
+  var selectedChain = '1';
+  var lastResult = null;
+
+  function minus(text) {
+    return text.replace(/^-/, '−');
+  }
+
+  function levelText(value, digits, unit) {
+    if (!isFinite(value)) return '−∞ ' + unit;
+    return minus(value.toFixed(digits)) + ' ' + unit;
+  }
+
+  function dbText(value, digits) {
+    return levelText(value, digits, 'dB');
+  }
+
+  function dbfsText(value) {
+    return levelText(value, 1, 'dBFS');
+  }
+
+  function dbtpText(value) {
+    return levelText(value, 1, 'dBTP');
+  }
+
+  function residualText(value) {
+    if (!isFinite(value)) return '−∞ dB';
+    if (value < -120) return '≈ −∞ dB';
+    return minus(value.toFixed(1)) + ' dB';
+  }
+
+  function readControls() {
+    return {
+      freq1: Number(controls.freq1.value),
+      freq2: Number(controls.freq2.value),
+      amp1Db: Number(controls.amp1.value),
+      amp2Db: Number(controls.amp2.value),
+      phase1: Number(controls.phase1.value),
+      phase2: Number(controls.phase2.value)
+    };
+  }
+
+  function syncControlLabels() {
+    document.getElementById('freq1Out').textContent = controls.freq1.value + ' Hz';
+    document.getElementById('freq2Out').textContent = controls.freq2.value + ' Hz';
+    document.getElementById('amp1Out').textContent = controls.amp1.value + ' dBFS';
+    document.getElementById('amp2Out').textContent = controls.amp2.value + ' dBFS';
+    document.getElementById('phase1Out').textContent = controls.phase1.value + '°';
+    document.getElementById('phase2Out').textContent = controls.phase2.value + '°';
+  }
+
+  function buildChainChips() {
+    CHAINS.forEach(function (chain) {
+      var label = document.createElement('label');
+      label.className = 'chip';
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'chain';
+      input.value = chain.id;
+      input.checked = chain.id === selectedChain;
+      input.addEventListener('change', function () {
+        selectedChain = chain.id;
+        render();
+      });
+      var text = document.createElement('span');
+      text.textContent = chain.label;
+      label.appendChild(input);
+      label.appendChild(text);
+      ui.chains.appendChild(label);
+    });
+  }
+
+  function buildCriteriaLegend() {
+    CRITERIA.forEach(function (criterion) {
+      var item = document.createElement('li');
+      item.textContent = criterion.wording;
+      ui.criteria.appendChild(item);
+    });
+  }
+
+  function buildBasisList() {
+    CHAINS.forEach(function (chain) {
+      var line = document.createElement('p');
+      line.textContent = chain.label + '：' + VERDICT[chain.id].basis;
+      ui.basisList.appendChild(line);
+    });
+  }
+
+  // selectedChain 只在 chips 的 change 里被写成 chain.id，初值是 '1'，所以它
+  // 只可能是 CHAINS 里的 id。查不到就是代码写错了（比如换了 id 字面量）：
+  // 抛出来比静默回退成 CHAINS[0] 的读数更合适，回退会把一条没选中的链路当成选中。
+  function chainById(id) {
+    for (var i = 0; i < CHAINS.length; i++) {
+      if (CHAINS[i].id === id) return CHAINS[i];
+    }
+    throw new Error('未知链路 id：' + id);
+  }
+
+  function renderChainSummary() {
+    var chain = chainById(selectedChain);
+    ui.formula.textContent = '当前链路：' + chain.label + ' —— ' + chain.formula;
+    ui.note.textContent = chain.note;
+  }
+
+  function renderReadouts(result) {
+    var chain = chainById(selectedChain);
+    var current = result.chains[selectedChain];
+    var metrics = current.metrics;
+    ui.matchGain.textContent = dbText(metrics.matchGainDb, 1);
+    ui.clamps.textContent = String(current.clamps);
+    ui.clampsNote.textContent = chain.clampKind + '：' + chain.clampNote;
+    ui.peak.textContent = dbfsText(metrics.peakDb);
+    ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
+    ui.residual.textContent = residualText(metrics.residualDb);
+    if (selectedChain === '9') {
+      ui.limiterReadout.hidden = false;
+      ui.limiterGain.textContent = dbText(current.gainAvgDb, 1) + ' / ' + dbText(current.gainMinDb, 1);
+    } else {
+      ui.limiterReadout.hidden = true;
+    }
+  }
+
+  function renderMatrix() {
+    ui.matrix.textContent = '';
+    var head = document.createElement('div');
+    head.className = 'matrix__row matrix__row--head';
+    head.appendChild(cell('链路', 'matrix__name'));
+    CRITERIA.forEach(function (criterion) {
+      head.appendChild(cell(criterion.name));
+    });
+    ui.matrix.appendChild(head);
+    CHAINS.forEach(function (chain) {
+      var row = document.createElement('div');
+      row.className = 'matrix__row' + (chain.id === selectedChain ? ' matrix__row--current' : '');
+      row.appendChild(cell(chain.label, 'matrix__name'));
+      CRITERIA.forEach(function (criterion) {
+        var passed = VERDICT[chain.id][criterion.key];
+        var badge = document.createElement('span');
+        badge.className = 'verdict ' + (passed ? 'verdict--pass' : 'verdict--fail');
+        badge.textContent = passed ? '通过' : '不通过';
+        row.appendChild(badge);
+      });
+      ui.matrix.appendChild(row);
+    });
+  }
+
+  function cell(text, className) {
+    var span = document.createElement('span');
+    span.textContent = text;
+    if (className) span.className = className;
+    return span;
+  }
+
+  function renderFinding(result) {
+    var one = result.chains['1'];
+    var three = result.chains['3'];
+    var parts = [];
+    parts.push('[3]「防削波」公式削波 ' + three.clamps + ' 个样本，互调残差 ' + residualText(three.metrics.residualDb) + '；');
+    parts.push('[1] 硬饱和削波 ' + one.clamps + ' 个样本，互调残差 ' + residualText(one.metrics.residualDb) + '。');
+    if (one.clamps > 0 && isFinite(one.metrics.residualDb) && three.metrics.residualDb > one.metrics.residualDb) {
+      parts.push('一次都不削波的 [3] 反而脏 ' + minus((three.metrics.residualDb - one.metrics.residualDb).toFixed(1)) + ' dB——钳位次数只统计触到上下限的样本，对「波形整体被改了多少」一无所知。');
+    } else if (one.clamps === 0) {
+      parts.push('当前设置下 [1] 一次都没碰到上下限，退化成完全线性的参照系（残差 −∞），[3] 的压缩却随电平一直在。');
+    } else {
+      parts.push('当前设置下 [3] 的互调残差没有比 [1] 差：把幅度从 0 dBFS 往下拉，[1] 先变干净，[3] 不会。');
+    }
+    parts.push('这个不对称才是重点：[1] 只在超过满量程之后才失真，电平一降就彻底干净；[3] 的失真与电平无关。');
+    parts.push('[9] 真峰值限幅的输出真峰值落在 ' + dbtpText(result.chains['9'].metrics.truePeakDb) + '（ceiling 取 −1 dBTP）。');
+    parts.push('注意口径：本页算的是双音互调残差（文章 §4.4）；文章里那个 4.9 dB 的差距是节目素材上的波形残差（−27.9 vs −23.0 dB），不是同一个数。');
+    ui.finding.textContent = parts.join('');
+  }
+
+  function renderCalibration() {
+    ui.calibration.textContent =
+      '本页数字全部是浏览器内的计算/演示，不是设备实测。对照口径：文章 §九 的台架数据（8 秒节目素材、响度对齐 −18 dBFS）是钳位 3309 / 0 / 0 / 0 / 3，匹配增益 −8.6 / −2.7 / −8.1 / −8.4 / −5.4 dB，互调残差 −12.1 / −95.1 / −12.9 / −13.0 / −79.7 dB。' +
+      '本页的互调残差沿用文章 §4.4 的双音口径，所以在文章的双音条件（各 0 dBFS，点上面的预设切过去）下，[1] / [2] / [3] / [6] 的投影会落在 −12.1 / −95.2 / −12.9 / −13.0 dB，与文章表里的数对得上；其中 [3] 比 [1] 反而低 0.8 dB——在这条双音测试上「防削波」公式并不比硬饱和脏，文章那个 4.9 dB 的差距来自另一列（节目素材上的波形残差）。' +
+      '[2] 的残差是 C 整数除法向零截断带来的舍入噪声，不是算法失真；[9] 在稳态双音下增益几乎恒定，常数增益被残差度量吸收，所以读数极低。';
+  }
+
+  function renderBasisVerdict() {
+    var chain = chainById(selectedChain);
+    var verdict = VERDICT[selectedChain];
+    var current = lastResult ? lastResult.chains[selectedChain] : null;
+    var text = chain.label + '：' + CRITERIA.map(function (criterion) {
+      return criterion.name + (verdict[criterion.key] ? '通过' : '不通过');
+    }).join('、') + '。' + verdict.basis;
+    if (current) {
+      text += ' 当前信号上实测 max g = ' + current.metrics.maxGain.toFixed(3) + '（判据二的直接核验）。';
+    }
+    ui.basisVerdict.textContent = text;
+  }
+
+  function drawWave(result) {
+    var canvas = ui.canvas;
+    var cssWidth = canvas.clientWidth || 320;
+    var cssHeight = canvas.clientHeight || 200;
+    var dpr = window.devicePixelRatio || 1;
+    var pixelWidth = Math.round(cssWidth * dpr);
+    var pixelHeight = Math.round(cssHeight * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+    var padTop = 12;
+    var padBottom = 16;
+    var plotHeight = cssHeight - padTop - padBottom;
+    var yFor = function (value) {
+      return padTop + plotHeight * (0.5 - value / 2.4);
+    };
+    var start = Math.round(SAMPLE_RATE * PLOT_START_SECONDS);
+    var span = Math.round(SAMPLE_RATE * PLOT_SPAN_SECONDS);
+    var end = Math.min(start + span, result.baseline.length);
+    var count = end - start;
+    var xFor = function (k) {
+      return count > 1 ? (k / (count - 1)) * cssWidth : 0;
+    };
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#e4e8ec';
+    ctx.beginPath();
+    ctx.moveTo(0, yFor(1));
+    ctx.lineTo(cssWidth, yFor(1));
+    ctx.moveTo(0, yFor(-1));
+    ctx.lineTo(cssWidth, yFor(-1));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#c7cdd4';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(0, yFor(0));
+    ctx.lineTo(cssWidth, yFor(0));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#7b848f';
+    ctx.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('+1.0', 2, yFor(1) - 3);
+    ctx.fillText('−1.0', 2, yFor(-1) + 11);
+
+    var trace = function (samples, color, width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (var k = 0; k < count; k++) {
+        var value = samples[start + k];
+        if (value > 1.2) value = 1.2; else if (value < -1.2) value = -1.2;
+        if (k === 0) ctx.moveTo(xFor(k), yFor(value));
+        else ctx.lineTo(xFor(k), yFor(value));
+      }
+      ctx.stroke();
+    };
+
+    trace(result.baseline, '#b9c2cc', 1.5);
+    trace(result.chains[selectedChain].y, '#2563eb', 1.8);
+  }
+
+  function render() {
+    var result = computeAll(readControls());
+    lastResult = result;
+    renderChainSummary();
+    renderReadouts(result);
+    renderMatrix();
+    renderFinding(result);
+    renderBasisVerdict();
+    drawWave(result);
+  }
+
+  var scheduled = false;
+  function scheduleRender() {
+    syncControlLabels();
+    if (scheduled) return;
+    scheduled = true;
+    window.requestAnimationFrame(function () {
+      scheduled = false;
+      render();
+    });
+  }
+
+  Object.keys(controls).forEach(function (key) {
+    controls[key].addEventListener('input', scheduleRender);
+  });
+
+  ui.presets.addEventListener('click', function (event) {
+    var preset = PRESETS[Number(event.target.value)];
+    if (!preset) return;
+    applyInput(preset.input);
+    scheduleRender();
+  });
+
+  function buildPresets() {
+    PRESETS.forEach(function (preset, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'preset';
+      button.value = String(index);
+      button.textContent = preset.label;
+      ui.presets.appendChild(button);
+    });
+  }
+
+  function applyInput(input) {
+    controls.freq1.value = input.freq1;
+    controls.freq2.value = input.freq2;
+    controls.amp1.value = input.amp1Db;
+    controls.amp2.value = input.amp2Db;
+    controls.phase1.value = input.phase1;
+    controls.phase2.value = input.phase2;
+  }
+
+  var resizeScheduled = false;
+  window.addEventListener('resize', function () {
+    if (resizeScheduled) return;
+    resizeScheduled = true;
+    window.requestAnimationFrame(function () {
+      resizeScheduled = false;
+      if (lastResult) drawWave(lastResult);
+    });
+  });
+
+  buildChainChips();
+  buildPresets();
+  buildCriteriaLegend();
+  buildBasisList();
+  renderCalibration();
+  applyInput(DEFAULT_INPUT);
+  syncControlLabels();
+  render();
+})();
+</script>
+</body>
+</html>

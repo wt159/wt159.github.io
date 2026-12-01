@@ -1,6 +1,6 @@
 ---
 title: Android13添加AudioControl接口
-tags: android13 android AudioControl AAOS
+tags: android13 Android AudioControl AAOS
 ---
 
 ## 概述

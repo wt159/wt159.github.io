@@ -1,0 +1,176 @@
+{
+  "keywords": [
+    "audio",
+    "音频",
+    "alsa",
+    "混音",
+    "采样",
+    "pcm",
+    "a2dp",
+    "hfp",
+    "耳机",
+    "声"
+  ],
+  "demos": [
+    {
+      "title": "采样率与位深",
+      "url": "/assets/labs/sampling.html"
+    },
+    {
+      "title": "16-bit 双路混音链路对比",
+      "url": "/assets/labs/mix.html"
+    },
+    {
+      "title": "增益分级与削波",
+      "url": "/assets/labs/gain.html"
+    }
+  ],
+  "groups": [
+    {
+      "name": "声音与采样",
+      "items": [
+        {
+          "path": "_posts/2022-08-07-音频基础知识.md"
+        },
+        {
+          "path": "_posts/2022-08-07-ffmpeg之音频格式.md"
+        },
+        {
+          "path": "_posts/2022-08-07-ffmpeg之音频采集.md"
+        },
+        {
+          "path": "_posts/2022-08-07-ffmpeg之音频重采样.md"
+        },
+        {
+          "path": "_posts/2022-08-07-SDL2之播放音频.md"
+        },
+        {
+          "path": "_posts/2026-11-30-16bit双路混音15条链路实测.md"
+        }
+      ]
+    },
+    {
+      "name": "编码与容器",
+      "items": [
+        {
+          "path": "_posts/2022-08-07-ffmpeg之音频编解码器.md"
+        },
+        {
+          "path": "_posts/2022-08-07-音频编码之MP3.md"
+        },
+        {
+          "path": "_posts/2022-08-07-音频编码之AAC.md"
+        },
+        {
+          "path": "_posts/2022-08-07-音频编码之Opus.md"
+        }
+      ]
+    },
+    {
+      "name": "数字接口",
+      "items": [
+        {
+          "path": "_posts/2024-11-26-数字音频接口.md"
+        }
+      ]
+    },
+    {
+      "name": "ALSA 与驱动",
+      "items": [
+        {
+          "path": "_posts/2024-07-27-Linux驱动开发之ALSA驱动platform.md"
+        },
+        {
+          "path": "_posts/2024-07-27-Linux驱动开发之ALSA驱动codec.md"
+        },
+        {
+          "path": "_posts/2024-07-27-Linux驱动开发之ALSA驱动machine.md"
+        },
+        {
+          "path": "_posts/2024-07-27-Linux驱动开发之ALSA驱动设备树.md"
+        }
+      ]
+    },
+    {
+      "name": "Android 框架",
+      "items": [
+        {
+          "path": "_posts/2025-01-12-Android音频之audioserver.md"
+        },
+        {
+          "path": "_posts/2025-01-18-Android音频之AudioTrack简析.md"
+        },
+        {
+          "path": "_posts/2025-01-19-Android音频之AudioTrack数据传递.md"
+        },
+        {
+          "path": "_posts/2025-02-05-Android音频之AAudio.md"
+        },
+        {
+          "path": "_posts/2025-02-22-Android音频之MediaExtractor浅析.md"
+        },
+        {
+          "path": "_posts/2025-02-15-Android音频之MediaPlayer浅析.md"
+        },
+        {
+          "path": "_posts/2025-03-29-Android音频之SoundPool.md"
+        },
+        {
+          "path": "_posts/2025-07-12-Android音频之AudioEffect简析.md"
+        },
+        {
+          "path": "_posts/2025-07-12-Android音频之ToneGenerator简析.md"
+        },
+        {
+          "path": "_posts/2025-11-08-Android音频之按键音简析.md"
+        },
+        {
+          "path": "_posts/2025-01-11-Android音频之单元测试.md"
+        }
+      ]
+    },
+    {
+      "name": "车载音频",
+      "items": [
+        {
+          "path": "_posts/2024-12-21-Android音频之车载音频配置.md"
+        },
+        {
+          "path": "_posts/2024-12-26-Android音频之车载音频焦点.md"
+        },
+        {
+          "path": "_posts/2024-12-26-Android音频之车载录音权限.md"
+        },
+        {
+          "path": "_posts/2024-12-26-Android音频之车载输入设备.md"
+        },
+        {
+          "path": "_posts/2024-09-06-Android13添加CarAudioManager接口.md"
+        },
+        {
+          "path": "_posts/2024-09-05-Android13添加AudioControl接口.md"
+        },
+        {
+          "path": "_posts/2026-02-08-高通平台录音EC_Ref简析.md"
+        }
+      ]
+    },
+    {
+      "name": "环境搭建",
+      "items": [
+        {
+          "path": "_posts/2024-09-01-ubuntu搭建vscode阅读android_car_java环境.md"
+        },
+        {
+          "path": "_posts/2023-12-10-ubuntu下交叉编译alsa-lib和alsa-utils.md"
+        },
+        {
+          "path": "_posts/2023-12-10-ubuntu下交叉编译tinyalsa.md"
+        },
+        {
+          "path": "_posts/2023-06-17-音频调试相关.md"
+        }
+      ]
+    }
+  ]
+}
