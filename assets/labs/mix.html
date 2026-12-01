@@ -663,11 +663,14 @@
     });
   }
 
+  // selectedChain 只在 chips 的 change 里被写成 chain.id，初值是 '1'，所以它
+  // 只可能是 CHAINS 里的 id。查不到就是代码写错了（比如换了 id 字面量）：
+  // 抛出来比静默回退成 CHAINS[0] 的读数更合适，回退会把一条没选中的链路当成选中。
   function chainById(id) {
     for (var i = 0; i < CHAINS.length; i++) {
       if (CHAINS[i].id === id) return CHAINS[i];
     }
-    return CHAINS[0];
+    throw new Error('未知链路 id：' + id);
   }
 
   function renderChainSummary() {
@@ -677,11 +680,12 @@
   }
 
   function renderReadouts(result) {
+    var chain = chainById(selectedChain);
     var current = result.chains[selectedChain];
     var metrics = current.metrics;
     ui.matchGain.textContent = dbText(metrics.matchGainDb, 1);
     ui.clamps.textContent = String(current.clamps);
-    ui.clampsNote.textContent = chainById(selectedChain).clampKind + '：' + chainById(selectedChain).clampNote;
+    ui.clampsNote.textContent = chain.clampKind + '：' + chain.clampNote;
     ui.peak.textContent = dbfsText(metrics.peakDb);
     ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
     ui.residual.textContent = residualText(metrics.residualDb);
