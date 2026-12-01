@@ -11,7 +11,9 @@
     "耳机",
     "声"
   ],
-  "demos": [],
+  "demos": [
+    { "title": "采样率与位深", "url": "/assets/labs/sampling.html" }
+  ],
   "groups": [
     {
       "name": "声音与采样",
