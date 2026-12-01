@@ -11,7 +11,12 @@
     "耳机",
     "声"
   ],
-  "demos": [],
+  "demos": [
+    {
+      "title": "16-bit 双路混音链路对比",
+      "url": "/assets/labs/mix.html"
+    }
+  ],
   "groups": [
     {
       "name": "声音与采样",
