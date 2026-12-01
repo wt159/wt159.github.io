@@ -37,7 +37,7 @@ key: page-audio
   <section class="audio-line__demos" data-audio-demos>
     <ul class="audio-line__demo-list">
       {%- for _demo in _audio_line.demos -%}
-      <li class="audio-line__demo" data-audio-demo="{{ _demo.title }}"><a href="{{ _demo.url | relative_url }}">{{ _demo.title }}</a></li>
+      <li class="audio-line__demo" data-audio-demo="{{ _demo.title }}"><a href="{{ _demo.url | relative_url }}" target="_blank" rel="noopener">{{ _demo.title }}</a></li>
       {%- endfor -%}
     </ul>
   </section>
