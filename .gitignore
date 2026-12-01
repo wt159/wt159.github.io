@@ -37,6 +37,10 @@ _site/
 # 本地工作文件
 /.workbuddy/
 
+# Playwright MCP 运行时工件（快照与截图，在 cwd 下生成，不入库）
+/.playwright-mcp/
+/shots/
+
 # 项目级 agent skills（vendor，用 git pull 自更新）
 /.agents/
 # 本地 markdown 工单草稿（本仓库无远端 issue 追踪器）
