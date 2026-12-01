@@ -1,6 +1,6 @@
 ---
 title: ubuntu搭建vscode阅读android_car_java环境
-tags: ubuntu vscode android java audio AAOS
+tags: ubuntu vscode Android java Audio AAOS
 ---
 
 # ubuntu搭建vscode阅读android_car_java环境

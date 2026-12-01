@@ -1,6 +1,6 @@
 ---
 title: ubuntu下使用ndk交叉编译
-tags: android ndk cmake
+tags: Android NDK cmake
 ---
 
 ## 概述
