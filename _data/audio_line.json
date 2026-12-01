@@ -11,7 +11,12 @@
     "耳机",
     "声"
   ],
-  "demos": [],
+  "demos": [
+    {
+      "title": "增益分级与削波",
+      "url": "/assets/labs/gain.html"
+    }
+  ],
   "groups": [
     {
       "name": "声音与采样",
