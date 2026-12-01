@@ -1,6 +1,32 @@
 header:
   - titles:
       # @start locale config
+      en      : &EN_AUDIO       Audio
+      en-GB   : *EN_AUDIO
+      en-US   : *EN_AUDIO
+      en-CA   : *EN_AUDIO
+      en-AU   : *EN_AUDIO
+      zh-Hans : &ZH_HANS_AUDIO  音频
+      zh      : *ZH_HANS_AUDIO
+      zh-CN   : *ZH_HANS_AUDIO
+      zh-SG   : *ZH_HANS_AUDIO
+      zh-Hant : &ZH_HANT_AUDIO  音訊
+      zh-TW   : *ZH_HANT_AUDIO
+      zh-HK   : *ZH_HANT_AUDIO
+      ko      : &KO_AUDIO       오디오
+      ko-KR   : *KO_AUDIO
+      fr      : &FR_AUDIO       Audio
+      fr-BE   : *FR_AUDIO
+      fr-CA   : *FR_AUDIO
+      fr-CH   : *FR_AUDIO
+      fr-FR   : *FR_AUDIO
+      fr-LU   : *FR_AUDIO
+      tr      : &TR_AUDIO       Ses
+      # @end locale config
+    url: /audio.html
+
+  - titles:
+      # @start locale config
       en      : &EN       Archive
       en-GB   : *EN
       en-US   : *EN
