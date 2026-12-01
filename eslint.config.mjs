@@ -31,4 +31,11 @@ export default [
       "eol-last": ["error", "always"],
     },
   },
+  {
+    // tools/ 下是命令行脚本：stdout 就是它们的输出通道，因此放行 console。
+    files: ['tools/**/*.js'],
+    rules: {
+      'no-console': 'off'
+    }
+  }
 ];
