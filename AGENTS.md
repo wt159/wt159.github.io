@@ -35,13 +35,17 @@ npm run dev          # docs/_config.dev.yml
 npm run demo-dev     # docs/_config.yml (dev env)
 npm run demo-prod    # docs/_config.yml (production env)
 
-# Lint JS in _includes/**/*.js
+# Lint JS in _includes/**/*.js and tools/**/*.js
 npm run eslint
 npm run eslint-fix
 
 # Lint SCSS in _sass/**/*.scss
 npm run stylelint
 npm run stylelint-fix
+
+# Check the audio posts (build first: the checker reads _site/audio.html)
+bundle exec jekyll build
+node tools/check-audio-line.js
 
 # Build & publish gem (release flow only)
 npm run gem-build
@@ -56,6 +60,13 @@ npm run docker-dev:demo-dev
 npm run docker-prod:build
 npm run docker-prod:serve
 ```
+
+**Audio-line check**: `node tools/check-audio-line.js` (zero dependencies,
+nothing to install) validates `_data/audio_line.json` against `_posts/` and
+the built `_site/audio.html`, so it runs *after* a build. Exit codes: 0 pass,
+1 one or more checks failed (the output names the failing group/entry/path),
+2 prerequisite or usage error — not built yet, missing data file, unknown
+argument.
 
 **CI and deployment**: the live site is built by GitHub Pages itself — the
 repo's Pages source is `master:/` with `build_type: legacy`, so every push to
@@ -82,6 +93,11 @@ So a passing demo build says nothing about blog publication — verify with the
 - Add posts as `_posts/YYYY-MM-DD-title.md` with YAML front matter containing
   `title` and `tags`. The root config supplies `layout: article` and TOC
   defaults, so a post need only override those when necessary.
+- Adding an audio post is a two-step edit: the post itself, plus its path
+  registered in the matching group of `_data/audio_line.json` — `/audio.html`
+  is generated from that file. `node tools/check-audio-line.js` catches a
+  forgotten registration: it compares the registry to the posts whose `title`
+  or `tags` hit the registry's `keywords`.
 - Put article images in `assets/images/` and reference them with site paths
   such as `/assets/images/example.png`. Keep other published figure assets
   under `assets/`.
@@ -102,6 +118,10 @@ So a passing demo build says nothing about blog publication — verify with the
   code blocks, and diagrams; use `npm run serve` for visual checks.
 - For JavaScript changes, also run `npm run eslint`; for SCSS changes,
   also run `npm run stylelint`.
+- For audio posts or `_data/audio_line.json`, run `npm run build` and then
+  `node tools/check-audio-line.js` (it reads `_site/audio.html`). Exit 0 means
+  every check passed, 1 names a failed check, 2 means "not built / bad usage"
+  rather than a data error.
 - For agent instructions or other non-site documentation, use
   `git diff --check`. If a build or lint command cannot run, report the
   missing dependency or failure without claiming validation passed.
@@ -143,7 +163,7 @@ Liquid into page scripts at Jekyll build time.
 - **custom.scss** — user overrides placeholder
 
 ### Content & Data
-- `_data/` — YAML files for authors, licenses, locale (i18n), navigation, and theme variables
+- `_data/` — YAML files for authors, licenses, locale (i18n), navigation, and theme variables, plus `audio_line.json`: the audio-post registry that `/audio.html` renders. That one file is JSON on purpose, so the zero-dependency checker can `JSON.parse` it instead of carrying a YAML parser.
 - `_posts/` — personal technical blog posts, plus a few inherited samples
 - `docs/` — upstream theme documentation/demo site with its own configuration, collections, and include overrides copied into the root by CI
 - `test/` — minimal test site (used for smoke testing the theme)

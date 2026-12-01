@@ -203,9 +203,8 @@
     return 6.02 * bits + 1.76;
   }
 
-  // Quantization error of quantizeSample() on a full-scale sine whose phase is
-  // swept quasi-uniformly (golden-ratio step), so the error distribution — not one
-  // particular sample-rate/frequency phase set — is what gets measured.
+  // 用 quantizeSample() 对满量程正弦做量化，相位按黄金比例步进做准均匀扫描：
+  // 量到的是量化误差分布本身，而不是某一种采样率/频率组合下的相位关系。
   function measuredSnrDb(bits, sampleCount) {
     var phase = 0;
     var signalPower = 0;
@@ -222,7 +221,7 @@
     return 10 * Math.log(signalPower / errorPower) / Math.LN10;
   }
 
-  // Frequency that a sampled sine actually appears at, folded into 0 .. fs/2.
+  // 采样后的正弦在频谱上真正落到的频率，折叠进 0 .. fs/2。
   function aliasFrequency(freq, sampleRate) {
     return Math.abs(freq - Math.round(freq / sampleRate) * sampleRate);
   }
@@ -284,8 +283,7 @@
     };
   }
 
-  // Time window shown on both canvases: about three signal periods, with the
-  // number of samples inside it kept legible at both extremes.
+  // 两个画布共用的时间窗：约三个信号周期，同时保证两端极值下窗内的样本数都还看得清。
   function viewSpan(state) {
     var duration = 3 / state.freq;
     var count = duration * state.sampleRate;
