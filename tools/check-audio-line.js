@@ -11,7 +11,7 @@
  * 只读：本脚本扫描数据文件、文章源文件、演示文件与构建产物，不写任何文件。
  * 零依赖：只用 Node 标准库，不需要 YAML 解析器或测试框架。
  *
- * 七项校验：
+ * 校验项（编号即执行顺序）：
  *   [1] 数据文件 `_data/audio_line.json` 能被解析
  *   [2] 每个条目的源文件在磁盘上存在
  *   [3] 条目无重复（同一路径跨组也不得出现两次）
@@ -41,8 +41,6 @@ var EXIT_OK = 0;
 var EXIT_FAILED = 1;
 var EXIT_PREREQ = 2;
 
-var CHECK_COUNT = 7;
-
 var USAGE = [
   '音频线一致性校验',
   '',
@@ -64,7 +62,7 @@ function exists(relPath) {
   try {
     fs.statSync(abs(relPath));
     return true;
-  } catch (err) {
+  } catch {
     return false;
   }
 }
@@ -142,14 +140,26 @@ function loadData() {
 }
 
 // ---- 校验 2：每个条目的源文件在磁盘上存在 ---------------------------------
-function checkEntryFiles(ctx) {
-  var problems = [];
+// 分组 → 条目的两层遍历在多项校验里重复，这里收成一处；条目称谓也只有一个
+// 拼装点，报告里的“分组「X」第 N 条”不会各处写得不一样。
+function eachEntry(ctx, visit) {
   ctx.groups.forEach(function (group) {
     group.items.forEach(function (itemPath, index) {
-      if (!exists(itemPath)) {
-        problems.push('分组「' + group.name + '」第 ' + (index + 1) + ' 条：' + itemPath + ' 在磁盘上不存在');
-      }
+      visit(itemPath, entryLabel(group, index));
     });
+  });
+}
+
+function entryLabel(group, index) {
+  return '分组「' + group.name + '」第 ' + (index + 1) + ' 条';
+}
+
+function checkEntryFiles(ctx) {
+  var problems = [];
+  eachEntry(ctx, function (itemPath, label) {
+    if (!exists(itemPath)) {
+      problems.push(label + '：' + itemPath + ' 在磁盘上不存在');
+    }
   });
   return result(problems, ctx.allPaths.length + '/' + ctx.allPaths.length);
 }
@@ -157,11 +167,9 @@ function checkEntryFiles(ctx) {
 // ---- 校验 3：条目无重复（跨组也不行） -------------------------------------
 function checkDuplicates(ctx) {
   var occurrences = {};
-  ctx.groups.forEach(function (group) {
-    group.items.forEach(function (itemPath, index) {
-      if (!occurrences[itemPath]) occurrences[itemPath] = [];
-      occurrences[itemPath].push('分组「' + group.name + '」第 ' + (index + 1) + ' 条');
-    });
+  eachEntry(ctx, function (itemPath, label) {
+    if (!occurrences[itemPath]) occurrences[itemPath] = [];
+    occurrences[itemPath].push(label);
   });
   var problems = [];
   Object.keys(occurrences).forEach(function (itemPath) {
@@ -325,8 +333,11 @@ function checkBuiltPage(ctx) {
 }
 
 // ---- 校验 7：演示文件里不含 Liquid 字面量 ---------------------------------
-// assets/ 下非下划线开头的 .html 会被 Jekyll 当页面渲染；演示里出现
-// {{ 或 {% 会被 Liquid 处理，轻则输出错乱，重则构建失败。
+// 三个演示文件都没有 front matter，Jekyll 因此把它们当静态文件原样拷贝
+// （实测：写进演示文件的 {{ 1 }} 会逐字出现在 _site 里，不会被渲染），
+// 所以现在并没有“会被 Liquid 处理”的故障模式。这道闸是插入保护：一旦以后
+// 给演示文件加上了 front matter，Jekyll 就会把它当页面渲染，届时 {{ 或 {%
+// 会被 Liquid 处理，轻则输出错乱，重则构建失败。
 function checkLiquidLiterals(ctx) {
   var problems = [];
   ctx.demos.forEach(function (demo) {
@@ -345,13 +356,21 @@ function checkLiquidLiterals(ctx) {
 }
 
 var CHECKS = [
-  { num: 2, title: '条目源文件存在', run: checkEntryFiles },
-  { num: 3, title: '条目无重复', run: checkDuplicates },
-  { num: 4, title: '覆盖集合一致', run: checkArticleCoverage },
-  { num: 5, title: '演示文件存在', run: checkDemos },
-  { num: 6, title: '构建产物条目链接数', run: checkBuiltPage },
-  { num: 7, title: '演示文件无 Liquid 字面量', run: checkLiquidLiterals }
+  { title: '条目源文件存在', run: checkEntryFiles },
+  { title: '条目无重复', run: checkDuplicates },
+  { title: '覆盖集合一致', run: checkArticleCoverage },
+  { title: '演示文件存在', run: checkDemos },
+  { title: '构建产物条目链接数', run: checkBuiltPage },
+  { title: '演示文件无 Liquid 字面量', run: checkLiquidLiterals }
 ];
+
+// 校验 1（数据文件可解析）是其余校验的前提、单独跑，所以列表下标 index 对应
+// 编号 index + 2；编号和总数都从这一份列表推导，新增一项只改列表。
+var CHECK_COUNT = CHECKS.length + 1;
+
+function checkNumber(index) {
+  return index + 2;
+}
 
 function report(num, title, problems, note) {
   if (problems.length > 0) {
@@ -394,17 +413,18 @@ function main(argv) {
   var loaded = loadData();
   var dataOk = report(1, '数据文件可解析', loaded.problems, loaded.note);
   if (!dataOk) {
-    console.log('\n校验 2-7 跳过：数据文件不可用时其余校验无从下手。');
+    console.log('\n校验 2-' + CHECK_COUNT + ' 跳过：数据文件不可用时其余校验无从下手。');
     console.log('失败：1 项未通过（校验 1）。');
     return EXIT_FAILED;
   }
 
   var ctx = loaded.context;
   var failed = [];
-  CHECKS.forEach(function (check) {
+  CHECKS.forEach(function (check, index) {
+    var num = checkNumber(index);
     var outcome = check.run(ctx);
-    if (!report(check.num, check.title, outcome.problems, outcome.note)) {
-      failed.push(check.num);
+    if (!report(num, check.title, outcome.problems, outcome.note)) {
+      failed.push(num);
     }
   });
 
