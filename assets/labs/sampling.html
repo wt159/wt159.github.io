@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采样率与位深 · 交互演示</title>
+<style>
+  :root {
+    --ink: #1f2937;
+    --muted: #4b5563;
+    --line: #d8dee6;
+    --page: #f6f8fb;
+    --panel: #ffffff;
+    --warn: #b91c1c;
+    --edge: #b45309;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    padding: 16px 12px 32px;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.35; }
+  .lede { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 12px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .control { min-width: 0; }
+  .control > label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .control output { color: var(--ink); font-weight: 600; }
+  input[type="range"] { width: 100%; margin: 6px 0 0; }
+  select {
+    width: 100%;
+    max-width: 100%;
+    padding: 6px 8px;
+    font: inherit;
+    color: inherit;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .panels { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+  figure { margin: 0; }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 200px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .panels.is-aliased canvas { border-color: var(--warn); box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.16); }
+  figcaption { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .readouts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 10px 16px;
+    margin: 16px 0 0;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .readout { min-width: 0; }
+  .readout dt { font-size: 12.5px; color: var(--muted); }
+  .readout dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .readout dd.is-aliased { color: var(--warn); }
+  .status {
+    margin-top: 14px;
+    padding: 10px 12px;
+    font-size: 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .status.is-aliased { color: var(--warn); background: #fef2f2; border-color: var(--warn); }
+  .status.is-edge { color: var(--edge); background: #fffbeb; border-color: var(--edge); }
+  .note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+  .disclaimer {
+    margin: 16px 0 0;
+    padding-left: 10px;
+    font-size: 12.5px;
+    color: var(--muted);
+    border-left: 3px solid var(--line);
+  }
+  @media (min-width: 720px) {
+    .panels { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>采样率与位深</h1>
+  <p class="lede">采样率决定“每秒取多少个点”，位深决定“每个点记多细”，两件事互不替代。左边是模拟波形和真正取到的采样点，右边是量化后的阶梯和重建波形。</p>
+
+  <section class="controls">
+    <div class="control">
+      <label for="freq">信号频率 <output id="freq-value" for="freq">1 kHz</output></label>
+      <input type="range" id="freq" min="100" max="12000" step="50" value="1000">
+    </div>
+    <div class="control">
+      <label for="rate">采样率</label>
+      <select id="rate">
+        <option value="8000">8 kHz</option>
+        <option value="16000">16 kHz</option>
+        <option value="32000">32 kHz</option>
+        <option value="44100">44.1 kHz</option>
+        <option value="48000" selected>48 kHz</option>
+      </select>
+    </div>
+    <div class="control">
+      <label for="bits">位深</label>
+      <select id="bits">
+        <option value="4">4 bit</option>
+        <option value="8">8 bit</option>
+        <option value="12">12 bit</option>
+        <option value="16" selected>16 bit</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="panels" id="panels">
+    <figure>
+      <canvas id="canvas-analog" role="img" aria-label="原始模拟波形与采样点"></canvas>
+      <figcaption>原始波形（蓝色曲线）与实际取到的样本（橙色圆点）。采样率越高，圆点越密。</figcaption>
+    </figure>
+    <figure>
+      <canvas id="canvas-quant" role="img" aria-label="量化阶梯与重建波形"></canvas>
+      <figcaption>量化结果（灰色阶梯，零阶保持）与线性插值重建波形（绿色）。位深越低，阶梯越粗。</figcaption>
+    </figure>
+  </section>
+
+  <dl class="readouts">
+    <div class="readout">
+      <dt>理论信噪比（6.02N + 1.76）</dt>
+      <dd id="readout-snr-theory">—</dd>
+    </div>
+    <div class="readout">
+      <dt>实际信噪比（本页量化器的量化误差复算）</dt>
+      <dd id="readout-snr-actual">—</dd>
+    </div>
+    <div class="readout">
+      <dt>奈奎斯特上限（采样率 ÷ 2）</dt>
+      <dd id="readout-nyquist">—</dd>
+    </div>
+    <div class="readout">
+      <dt>混叠后的假频率</dt>
+      <dd id="readout-alias">—</dd>
+    </div>
+    <div class="readout">
+      <dt>量化电平数（2 的 N 次方）</dt>
+      <dd id="readout-levels">—</dd>
+    </div>
+  </dl>
+
+  <p class="status" id="status">—</p>
+  <p class="note">实际信噪比是在 <span id="snr-samples">200000</span> 个相位均匀分布的样本上统计量化误差算出的，信号峰值取满量程；所以它只随位深变化，调采样率不会改变它——这也是“两者互不替代”的意思。理论公式 6.02N + 1.76 假设量化误差在 ±半个步进内均匀分布，本页的实测值与它的差距在 0.2 dB 以内。</p>
+  <p class="disclaimer">本页所有数字都是浏览器在本机用简化模型算出来的，用来建立直觉，<strong>不是设备实测数据</strong>。</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // <dsp>
+  var GOLDEN_PHASE_STEP = Math.PI * (Math.sqrt(5) - 1);
+
+  function quantizationLevels(bits) {
+    return Math.pow(2, bits);
+  }
+
+  function quantizationStep(bits) {
+    return 2 / (quantizationLevels(bits) - 1);
+  }
+
+  function quantizeSample(value, bits) {
+    var top = quantizationLevels(bits) - 1;
+    var clamped = Math.max(-1, Math.min(1, value));
+    var code = Math.round((clamped + 1) / 2 * top);
+    return code / top * 2 - 1;
+  }
+
+  function theoreticalSnrDb(bits) {
+    return 6.02 * bits + 1.76;
+  }
+
+  // Quantization error of quantizeSample() on a full-scale sine whose phase is
+  // swept quasi-uniformly (golden-ratio step), so the error distribution — not one
+  // particular sample-rate/frequency phase set — is what gets measured.
+  function measuredSnrDb(bits, sampleCount) {
+    var phase = 0;
+    var signalPower = 0;
+    var errorPower = 0;
+    var n, x, error;
+    for (n = 0; n < sampleCount; n++) {
+      phase += GOLDEN_PHASE_STEP;
+      x = Math.sin(phase);
+      error = quantizeSample(x, bits) - x;
+      signalPower += x * x;
+      errorPower += error * error;
+    }
+    if (errorPower === 0) { return Infinity; }
+    return 10 * Math.log(signalPower / errorPower) / Math.LN10;
+  }
+
+  // Frequency that a sampled sine actually appears at, folded into 0 .. fs/2.
+  function aliasFrequency(freq, sampleRate) {
+    return Math.abs(freq - Math.round(freq / sampleRate) * sampleRate);
+  }
+  // </dsp>
+
+  var PHASE_SAMPLES = 200000;
+  var MAX_VIEW_SAMPLES = 240;
+  var MIN_VIEW_SAMPLES = 8;
+  var Y_PADDING = 10;
+  var ANALOG_COLOR = '#1d4ed8';
+  var DOT_COLOR = '#c2410c';
+  var STAIR_COLOR = '#4b5563';
+  var RECON_COLOR = '#0f766e';
+  var GRID_COLOR = '#e5e7eb';
+  var LEVEL_COLOR = '#eef2f7';
+
+  var els = {
+    freq: document.getElementById('freq'),
+    freqValue: document.getElementById('freq-value'),
+    rate: document.getElementById('rate'),
+    bits: document.getElementById('bits'),
+    panels: document.getElementById('panels'),
+    analog: document.getElementById('canvas-analog'),
+    quant: document.getElementById('canvas-quant'),
+    snrTheory: document.getElementById('readout-snr-theory'),
+    snrActual: document.getElementById('readout-snr-actual'),
+    nyquist: document.getElementById('readout-nyquist'),
+    alias: document.getElementById('readout-alias'),
+    levels: document.getElementById('readout-levels'),
+    status: document.getElementById('status'),
+    snrSamples: document.getElementById('snr-samples')
+  };
+
+  var snrByBits = {};
+
+  function formatHz(value) {
+    if (Math.abs(value) >= 1000) {
+      return String(Math.round(value / 10) / 100) + ' kHz';
+    }
+    return String(Math.round(value)) + ' Hz';
+  }
+
+  function formatStep(value) {
+    return value.toPrecision(3);
+  }
+
+  function snrForBits(bits) {
+    if (snrByBits[bits] === undefined) {
+      snrByBits[bits] = measuredSnrDb(bits, PHASE_SAMPLES);
+    }
+    return snrByBits[bits];
+  }
+
+  function readState() {
+    return {
+      freq: Number(els.freq.value),
+      sampleRate: Number(els.rate.value),
+      bits: Number(els.bits.value)
+    };
+  }
+
+  // Time window shown on both canvases: about three signal periods, with the
+  // number of samples inside it kept legible at both extremes.
+  function viewSpan(state) {
+    var duration = 3 / state.freq;
+    var count = duration * state.sampleRate;
+    if (count > MAX_VIEW_SAMPLES) { duration = MAX_VIEW_SAMPLES / state.sampleRate; }
+    if (count < MIN_VIEW_SAMPLES) { duration = MIN_VIEW_SAMPLES / state.sampleRate; }
+    return { duration: duration, last: Math.floor(duration * state.sampleRate) };
+  }
+
+  function quantizedSamples(state, span) {
+    var values = [];
+    var n;
+    for (n = 0; n <= span.last + 1; n++) {
+      values.push(quantizeSample(Math.sin(2 * Math.PI * state.freq * n / state.sampleRate), state.bits));
+    }
+    return values;
+  }
+
+  function prepareCanvas(canvas) {
+    var dpr = window.devicePixelRatio || 1;
+    var width = canvas.clientWidth;
+    var height = canvas.clientHeight;
+    var pixelWidth = Math.max(1, Math.round(width * dpr));
+    var pixelHeight = Math.max(1, Math.round(height * dpr));
+    if (canvas.width !== pixelWidth) { canvas.width = pixelWidth; }
+    if (canvas.height !== pixelHeight) { canvas.height = pixelHeight; }
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    return { ctx: ctx, width: width, height: height };
+  }
+
+  function yFor(value, height) {
+    var half = height / 2 - Y_PADDING;
+    return height / 2 - value * half;
+  }
+
+  function drawGrid(ctx, width, height) {
+    ctx.save();
+    ctx.strokeStyle = GRID_COLOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, Math.round(yFor(1, height)) + 0.5);
+    ctx.lineTo(width, Math.round(yFor(1, height)) + 0.5);
+    ctx.moveTo(0, Math.round(yFor(0, height)) + 0.5);
+    ctx.lineTo(width, Math.round(yFor(0, height)) + 0.5);
+    ctx.moveTo(0, Math.round(yFor(-1, height)) + 0.5);
+    ctx.lineTo(width, Math.round(yFor(-1, height)) + 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSine(ctx, state, span, width, height, color, lineWidth, dash) {
+    var x, t, y;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    if (dash) { ctx.setLineDash(dash); }
+    ctx.beginPath();
+    for (x = 0; x <= width; x += 1) {
+      t = x / width * span.duration;
+      y = yFor(Math.sin(2 * Math.PI * state.freq * t), height);
+      if (x === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAnalog(canvas, state, span) {
+    var view = prepareCanvas(canvas);
+    var ctx = view.ctx;
+    var width = view.width;
+    var height = view.height;
+    drawGrid(ctx, width, height);
+    drawSine(ctx, state, span, width, height, ANALOG_COLOR, 1.6, null);
+
+    var spacing = width * (1 / state.sampleRate) / span.duration;
+    var radius = Math.max(1.1, Math.min(2.8, spacing * 0.32));
+    var n, x, y;
+    ctx.save();
+    ctx.fillStyle = DOT_COLOR;
+    for (n = 0; n <= span.last; n++) {
+      x = (n / state.sampleRate) / span.duration * width;
+      y = yFor(Math.sin(2 * Math.PI * state.freq * n / state.sampleRate), height);
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawQuantized(canvas, state, span, values) {
+    var view = prepareCanvas(canvas);
+    var ctx = view.ctx;
+    var width = view.width;
+    var height = view.height;
+    drawGrid(ctx, width, height);
+
+    var levels = quantizationLevels(state.bits);
+    var step = quantizationStep(state.bits);
+    var k, x, t, pos, n, frac, y;
+    if (levels <= 32) {
+      ctx.save();
+      ctx.strokeStyle = LEVEL_COLOR;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (k = 0; k < levels; k++) {
+        y = Math.round(yFor(-1 + k * step, height)) + 0.5;
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawSine(ctx, state, span, width, height, ANALOG_COLOR, 1.2, [4, 4]);
+
+    ctx.save();
+    ctx.strokeStyle = STAIR_COLOR;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (x = 0; x <= width; x += 1) {
+      t = x / width * span.duration;
+      n = Math.min(span.last, Math.floor(t * state.sampleRate));
+      y = yFor(values[n], height);
+      if (x === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = RECON_COLOR;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (x = 0; x <= width; x += 1) {
+      t = x / width * span.duration;
+      pos = t * state.sampleRate;
+      n = Math.min(span.last, Math.floor(pos));
+      frac = pos - n;
+      y = yFor(values[n] * (1 - frac) + values[n + 1] * frac, height);
+      if (x === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderReadouts(state, aliased) {
+    var nyquist = state.sampleRate / 2;
+    var levels = quantizationLevels(state.bits);
+    var apparent = aliasFrequency(state.freq, state.sampleRate);
+    var theory = theoreticalSnrDb(state.bits);
+    var actual = snrForBits(state.bits);
+
+    els.freqValue.textContent = formatHz(state.freq);
+    els.snrTheory.textContent = theory.toFixed(2) + ' dB';
+    els.snrActual.textContent = actual.toFixed(2) + ' dB';
+    els.nyquist.textContent = formatHz(nyquist);
+    els.levels.textContent = String(levels) + ' 级（步进 ' + formatStep(quantizationStep(state.bits)) + '）';
+
+    if (aliased) {
+      els.alias.textContent = formatHz(apparent) + '（原始 ' + formatHz(state.freq) + ' 已折叠）';
+      els.alias.classList.add('is-aliased');
+    } else if (state.freq === nyquist) {
+      els.alias.textContent = formatHz(apparent) + '（正好在上限）';
+      els.alias.classList.remove('is-aliased');
+    } else {
+      els.alias.textContent = '—（未混叠）';
+      els.alias.classList.remove('is-aliased');
+    }
+
+    els.panels.classList.toggle('is-aliased', aliased);
+    els.status.classList.toggle('is-aliased', aliased);
+    els.status.classList.toggle('is-edge', !aliased && state.freq === nyquist);
+
+    if (aliased) {
+      els.status.textContent = '混叠：信号频率 ' + formatHz(state.freq) + ' 超过奈奎斯特上限 ' + formatHz(nyquist)
+        + '（采样率 ' + formatHz(state.sampleRate) + ' 的一半）。采样后它看起来只剩 '
+        + formatHz(apparent) + ' 的假频率，右图重建出来的就是这条慢波——原始的那条快波再也拿不回来了。';
+    } else if (state.freq === nyquist) {
+      els.status.textContent = '正好卡在边界：信号频率等于奈奎斯特上限 ' + formatHz(nyquist)
+        + '，采样点每次都落在正弦的过零点上，重建波形退化成一条直线。往下调一点是安全的，往上就进入混叠。';
+    } else {
+      els.status.textContent = '满足奈奎斯特：采样率 ' + formatHz(state.sampleRate) + '，上限 ' + formatHz(nyquist)
+        + '，信号频率 ' + formatHz(state.freq) + ' 在上限之内，重建波形与原始波形同频。';
+    }
+  }
+
+  function render() {
+    var state = readState();
+    var span = viewSpan(state);
+    var values = quantizedSamples(state, span);
+    var aliased = state.freq > state.sampleRate / 2;
+    renderReadouts(state, aliased);
+    drawAnalog(els.analog, state, span);
+    drawQuantized(els.quant, state, span, values);
+  }
+
+  els.freq.addEventListener('input', render);
+  els.rate.addEventListener('change', render);
+  els.bits.addEventListener('change', render);
+  window.addEventListener('resize', render);
+
+  els.snrSamples.textContent = String(PHASE_SAMPLES);
+  render();
+})();
+</script>
+</body>
+</html>

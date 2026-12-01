@@ -44,6 +44,8 @@ AudioTrack(int streamType, int sampleRateInHz, int channelConfig, int audioForma
 - `bufferSizeInBytes`: 缓冲区大小，决定了音频播放的流畅性。
 - `mode`: 工作模式，`MODE_STREAM` 或 `MODE_STATIC`。
 
+[交互演示：采样率与位深](/assets/labs/sampling.html){:target="_blank"}
+
 ### **5. 使用示例**
 
 #### **播放简单的 PCM 数据**

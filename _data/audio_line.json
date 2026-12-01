@@ -13,6 +13,10 @@
   ],
   "demos": [
     {
+      "title": "采样率与位深",
+      "url": "/assets/labs/sampling.html"
+    },
+    {
       "title": "增益分级与削波",
       "url": "/assets/labs/gain.html"
     }
