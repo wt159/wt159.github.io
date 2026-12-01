@@ -187,6 +187,7 @@ highlighter : rouge
 permalink   : date
 
 exclude:
+  - AGENTS.md
   - CHANGELOG.md
   - HOW_TO_RELEASE.md
   - Gemfile
@@ -198,6 +199,7 @@ exclude:
   - jekyll-text-theme.gemspec
   - package-lock.json
   - package.json
+  - /docs/agents
   # - /docs
   - /node_modules
   # - /screenshots

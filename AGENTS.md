@@ -1,8 +1,24 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents (Claude Code, pi, Codex, Cursor) when working with code in this repository.
+
+## Repository Purpose
+
+`wt159/wt159.github.io` is wtp's Chinese personal technical blog for GitHub
+Pages, built with Jekyll and the TeXt theme. Posts cover Android/AAOS audio,
+Linux drivers, C/C++, and development tools. The repository also retains
+upstream theme documentation, demo content, and gem-release tooling.
+
+For blog work, use the root `_config.yml`, `_posts/`, and `assets/`.
+`README.md` and `README-zh.md` describe the upstream theme; the personal
+blog's settings live in `_config.yml`.
 
 ## Commands
+
+Install Ruby dependencies with `bundle install`; install Node development
+dependencies with `npm install` when using npm scripts or lint tools. The
+GitHub Actions workflow uses Ruby 3.3. Jekyll performs the site build; npm
+provides command wrappers and development tools.
 
 ```bash
 # Build the production site
@@ -41,14 +57,61 @@ npm run docker-prod:build
 npm run docker-prod:serve
 ```
 
-**CI**: Travis builds the docs site via `JEKYLL_ENV=production bundle exec jekyll build --config ./docs/_config.yml` and deploys to `gh-pages` branch.
+**CI and deployment**: the live site is built by GitHub Pages itself — the
+repo's Pages source is `master:/` with `build_type: legacy`, so every push to
+`master` triggers GitHub's own Jekyll build using the **root `_config.yml`**.
+That root config is what decides what gets published: it excludes
+`AGENTS.md`, `/docs`, `/test`, `/vendor`, and the gem/Node tooling files.
+Two other configurations exist but do not publish anything:
+
+- `.github/workflows/gh-pages.yml` still runs on pushes to `master` (it copies
+  `docs/_includes` into the root, builds with `docs/_config.yml`, and pushes
+  `_site/` to the `gh-pages` branch), but `gh-pages` is not the Pages source,
+  so its output never goes live and the branch lags behind `master`.
+- `.travis.yml` retains a similar legacy flow and is inert.
+
+`docs/_config.yml` targets the upstream demo site and excludes the root
+`_posts/` and `index.html`; it only matters for `npm run demo-*` local preview.
+So a passing demo build says nothing about blog publication — verify with the
+`pages-build-deployment` run or the live URL, not the `GitHub Pages` run.
 
 **Commit style**: Conventional Commits via commitlint (`feat:`, `fix:`, `docs:`, `refactor:`, `release:`, etc.).
+
+## Editing Blog Content
+
+- Write posts in Chinese, retaining technical identifiers and code in their
+  original language. Follow nearby posts for terminology and formatting.
+- Add posts as `_posts/YYYY-MM-DD-title.md` with YAML front matter containing
+  `title` and `tags`. The root config supplies `layout: article` and TOC
+  defaults, so a post need only override those when necessary.
+- Put article images in `assets/images/` and reference them with site paths
+  such as `/assets/images/example.png`. Keep other published figure assets
+  under `assets/`.
+- Use `<!--more-->` when an explicit excerpt boundary is needed. MathJax,
+  Mermaid, and charts are enabled in the root configuration; preserve their
+  existing Markdown/Liquid conventions.
+- Existing post dates, filenames, and categories affect URLs under
+  `permalink: date`; preserve them unless changing URLs is part of the task.
+- Edit navigation in `_data/navigation.yml` and site settings in
+  `_config.yml`. Restart `jekyll serve` after changing configuration.
+- Edit source files; `_site/` and `.jekyll-cache/` are generated output.
+
+## Validation
+
+- For blog posts, configuration, Liquid templates, or styles, run
+  `npm run build` (or `JEKYLL_ENV=production bundle exec jekyll build`).
+  Inspect the affected generated pages for front matter, links, images,
+  code blocks, and diagrams; use `npm run serve` for visual checks.
+- For JavaScript changes, also run `npm run eslint`; for SCSS changes,
+  also run `npm run stylelint`.
+- For agent instructions or other non-site documentation, use
+  `git diff --check`. If a build or lint command cannot run, report the
+  missing dependency or failure without claiming validation passed.
 
 ## Project Architecture
 
 ### Skin System
-6 built-in skins (`default`, `dark`, `forest`, `ocean`, `chocolate`, `orange`) + 5 highlight themes. A skin is a SCSS file at `_sass/skins/_<name>.scss` that defines CSS custom properties (colors, fonts, borders). Selected via `text_skin` in `_config.yml`. The main entry point `assets/css/main.scss` dynamically `@import`s the active skin.
+Skins (`default`, `dark`, `forest`, `ocean`, `chocolate`, `orange`) and syntax-highlight themes live under `_sass/skins/`. A skin is a SCSS file at `_sass/skins/_<name>.scss` that defines Sass variables. Select skins with `text_skin` and highlight themes with `highlight_theme` in `_config.yml`. The main entry point `assets/css/main.scss` imports them through Liquid.
 
 ### Layout Inheritance
 Layouts in `_layouts/` form a chain: `none` ← `base` ← `page` ← `article` / `home` / `landing` / `articles` / `archive` / `404`. `base.html` is the root — it sets up the HTML shell, analytics, head, and core JS utilities. Page-level layouts extend it and add content wrappers.
@@ -68,7 +131,8 @@ Vanilla JS (no build step, no framework). Scripts are included directly via Liqu
 - **utils/** — helpers (image loading, general utils)
 - Page-level scripts: `article.js`, `page.js`, `home.js`, `archieve.js`
 
-No bundler — all JS is served raw from `_includes/scripts/`.
+No JavaScript bundler — scripts from `_includes/scripts/` are rendered by
+Liquid into page scripts at Jekyll build time.
 
 ### SCSS Organization
 `_sass/` is structured as:
@@ -82,12 +146,29 @@ No bundler — all JS is served raw from `_includes/scripts/`.
 
 ### Content & Data
 - `_data/` — YAML files for authors, licenses, locale (i18n), navigation, and theme variables
-- `_posts/` — sample/blog posts directory
-- `docs/` — standalone documentation site (has its own `_config.yml`, posts, sample pages, and shared `_includes` from root via Travis `before_script`)
+- `_posts/` — personal technical blog posts, plus a few inherited samples
+- `docs/` — upstream theme documentation/demo site with its own configuration, collections, and include overrides copied into the root by CI
 - `test/` — minimal test site (used for smoke testing the theme)
 
 ### Building a Release
+
+This publishes the theme gem; blog publication follows the site deployment
+workflow described above. Use this flow only for a theme release.
+
 1. Update version in `jekyll-text-theme.gemspec`, `package.json`, and `_includes/scripts/variables.html`
 2. Update `CHANGELOG.md`
 3. Run `npm run gem-build && npm run gem-push`
 4. Tag and push with `release: vx.x.x` commit message
+
+## Agent workflow notes
+
+- **No issue tracker.** GitHub Issues and Discussions are disabled on this
+  repo: it is a fork of `kitian616/jekyll-TeXt-theme`, and GitHub disables them
+  on forks by default. Don't plan work around `gh issue`; record intent in the
+  commit message and `CHANGELOG.md`.
+- **No glossary or ADRs yet.** There is no `GLOSSARY.md` and no `docs/adr/`.
+  The repo is single-context; create those files only when a term or a decision
+  actually needs recording, not as empty scaffolding.
+- **Untracked drafts.** `docs/agents/` on the maintainer's machine holds
+  issue-tracker/triage/domain skill docs that this repo cannot honor yet (they
+  assume an enabled issue tracker). They are deliberately not tracked.
