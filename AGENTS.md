@@ -62,18 +62,16 @@ repo's Pages source is `master:/` with `build_type: legacy`, so every push to
 `master` triggers GitHub's own Jekyll build using the **root `_config.yml`**.
 That root config is what decides what gets published: it excludes
 `AGENTS.md`, `/docs`, `/test`, `/vendor`, and the gem/Node tooling files.
-Two other configurations exist but do not publish anything:
-
-- `.github/workflows/gh-pages.yml` still runs on pushes to `master` (it copies
-  `docs/_includes` into the root, builds with `docs/_config.yml`, and pushes
-  `_site/` to the `gh-pages` branch), but `gh-pages` is not the Pages source,
-  so its output never goes live and the branch lags behind `master`.
-- `.travis.yml` retains a similar legacy flow and is inert.
+There is no publishing workflow. The former
+`.github/workflows/gh-pages.yml` built the demo site with `docs/_config.yml`
+and pushed it to a `gh-pages` branch that was never the Pages source; it was
+removed on 2026-12-01, and that branch is now only a stale snapshot.
+`.travis.yml` is an inert leftover of the same dead path.
 
 `docs/_config.yml` targets the upstream demo site and excludes the root
 `_posts/` and `index.html`; it only matters for `npm run demo-*` local preview.
 So a passing demo build says nothing about blog publication — verify with the
-`pages-build-deployment` run or the live URL, not the `GitHub Pages` run.
+`pages-build-deployment` run or the live URL.
 
 **Commit style**: Conventional Commits via commitlint (`feat:`, `fix:`, `docs:`, `refactor:`, `release:`, etc.).
 
@@ -152,8 +150,8 @@ Liquid into page scripts at Jekyll build time.
 
 ### Building a Release
 
-This publishes the theme gem; blog publication follows the site deployment
-workflow described above. Use this flow only for a theme release.
+This publishes the theme gem; blog publication follows the deployment
+path described above. Use this flow only for a theme release.
 
 1. Update version in `jekyll-text-theme.gemspec`, `package.json`, and `_includes/scripts/variables.html`
 2. Update `CHANGELOG.md`
