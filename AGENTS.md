@@ -160,13 +160,30 @@ path described above. Use this flow only for a theme release.
 
 ## Agent workflow notes
 
-- **No issue tracker.** GitHub Issues and Discussions are disabled on this
-  repo: it is a fork of `kitian616/jekyll-TeXt-theme`, and GitHub disables them
-  on forks by default. Don't plan work around `gh issue`; record intent in the
-  commit message and `CHANGELOG.md`.
+- **Local-markdown issue tracker.** GitHub Issues and Discussions are disabled
+  on this repo: it is a fork of `kitian616/jekyll-TeXt-theme`, and GitHub
+  disables them on forks by default. Tickets and specs therefore live as files
+  under `.scratch/<feature-slug>/` (gitignored working drafts). Don't plan work
+  around `gh issue`; intent that should outlive the draft belongs in the commit
+  message, `CHANGELOG.md`, or a post. See `docs/agents/issue-tracker.md`.
 - **No glossary or ADRs yet.** There is no `GLOSSARY.md` and no `docs/adr/`.
   The repo is single-context; create those files only when a term or a decision
   actually needs recording, not as empty scaffolding.
-- **Untracked drafts.** `docs/agents/` on the maintainer's machine holds
-  issue-tracker/triage/domain skill docs that this repo cannot honor yet (they
-  assume an enabled issue tracker). They are deliberately not tracked.
+
+## Agent skills
+
+### Issue tracker
+
+Tickets and specs are local markdown under `.scratch/<feature-slug>/` — there is
+no remote tracker (GitHub Issues are disabled on this fork). See
+`docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical role strings written as a `Status:` line in each ticket file, all
+identical to their role names. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root, both created
+lazily. See `docs/agents/domain.md`.

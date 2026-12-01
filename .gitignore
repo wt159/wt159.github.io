@@ -39,7 +39,7 @@ _site/
 
 # 项目级 agent skills（vendor，用 git pull 自更新）
 /.agents/
-# agent 工作流草稿（假设已启用 issue 追踪；本仓库是 fork，Issues 默认禁用）
-/docs/agents/
+# 本地 markdown 工单草稿（本仓库无远端 issue 追踪器）
+/.scratch/
 /audio-合集.html
 /tools/audio_mix.c
