@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>增益分级与削波 · 音频知识线演示</title>
+<style>
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    padding: 16px 12px 40px;
+    background: #ffffff;
+    color: #2b2f36;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    line-height: 1.35;
+  }
+  h2 {
+    margin: 28px 0 8px;
+    font-size: 17px;
+  }
+  p {
+    margin: 8px 0;
+  }
+  .lede {
+    color: #4b515a;
+  }
+  .panel {
+    margin: 16px 0 0;
+  }
+  .chart {
+    max-width: 100%;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    border: 1px solid #e3e8ee;
+    border-radius: 6px;
+    background: #fbfcfd;
+  }
+  .caption {
+    margin: 6px 0 0;
+    color: #6b7280;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .controls {
+    margin: 20px 0 0;
+    padding: 12px;
+    border: 1px solid #e3e8ee;
+    border-radius: 6px;
+    background: #f7f9fb;
+  }
+  .controls label {
+    display: block;
+    font-weight: 600;
+  }
+  .gain-value {
+    color: #b0442f;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    display: block;
+    width: 100%;
+    margin: 10px 0 4px;
+  }
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    color: #8a919b;
+    font-size: 12px;
+  }
+  .readout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1px;
+    margin: 20px 0 0;
+    padding: 0;
+    border: 1px solid #e3e8ee;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #e3e8ee;
+  }
+  .readout div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    background: #ffffff;
+  }
+  .readout dt {
+    color: #565d67;
+  }
+  .readout dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .readout b {
+    font-weight: 600;
+  }
+  .readout .unit {
+    color: #8a919b;
+    font-size: 12.5px;
+  }
+  b.alarm {
+    color: #b0442f;
+  }
+  .compare {
+    margin: 20px 0 0;
+    padding: 12px;
+    border: 1px solid #f0d7cf;
+    border-radius: 6px;
+    background: #fdf6f3;
+  }
+  .compare h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    color: #8d3a29;
+  }
+  .compare .readout {
+    margin-top: 10px;
+  }
+  .verdict {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-left: 3px solid #b0442f;
+    background: #ffffff;
+    border-radius: 0 4px 4px 0;
+  }
+  .note {
+    margin: 24px 0 0;
+    padding: 12px;
+    border: 1px dashed #cfd6de;
+    border-radius: 6px;
+    color: #4b515a;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .back {
+    margin: 24px 0 0;
+    font-size: 14px;
+  }
+  .back a {
+    color: #2f6fb2;
+  }
+  @media (min-width: 560px) {
+    .readout {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>增益分级与削波</h1>
+  <p class="lede">一路信号（1 kHz 正弦 + 起伏 + 白噪）乘以一个增益，然后硬削波到满量程 ±1。页面打开时默认增益是 <strong>+15 dB</strong>，已经在削波——这不是一个“先把控件拖到出问题才明白”的演示：默认状态本身就否掉了“减 6 dB 就安全”这句经验。</p>
+
+  <section class="panel">
+    <div class="chart"><canvas id="wave"></canvas></div>
+    <p class="caption">输出波形（400 ms）。虚线是满量程 ±1，红色竖线列里含被削平的样本。</p>
+  </section>
+
+  <section class="panel">
+    <div class="chart"><canvas id="harmonics"></canvas></div>
+    <p class="caption">削波后的谐波结构：1–10 次谐波相对基波的电平（dB）。削波把能量推进高次谐波，柱子越高就是听感上的失真越重。</p>
+  </section>
+
+  <section class="controls">
+    <label for="gain">增益 <span class="gain-value"><span id="rd-gain">+15.0</span> dB</span></label>
+    <input id="gain" type="range" min="-24" max="24" step="0.5" value="15">
+    <div class="scale"><span>-24 dB</span><span>0 dB</span><span>+24 dB</span></div>
+  </section>
+
+  <dl class="readout">
+    <div><dt>输入峰值（满量程 = 0 dBFS）</dt><dd><b id="rd-in-peak">-3.00</b> <span class="unit">dBFS</span></dd></div>
+    <div><dt>当前增益</dt><dd><b id="rd-gain-echo">+15.0</b> <span class="unit">dB</span></dd></div>
+    <div><dt>削波前峰值（若不过载会到达的电平）</dt><dd><b class="alarm" id="rd-out-pre">+12.00</b> <span class="unit">dBFS</span></dd></div>
+    <div><dt>削波后峰值（真正送给下一级的电平）</dt><dd><b id="rd-out-post">0.00</b> <span class="unit">dBFS</span></dd></div>
+    <div><dt>削波比例（|y| ≥ 1 的样本占比）</dt><dd><b class="alarm" id="rd-clip">0.0</b> <span class="unit">%</span></dd></div>
+    <div><dt>总谐波失真（2–20 次谐波能量 / 基波能量）</dt><dd><b class="alarm" id="rd-thd">0.0</b> <span class="unit">%</span></dd></div>
+  </dl>
+
+  <section class="compare">
+    <h2>“减 6 dB 就安全”错在哪</h2>
+    <p>默认增益 +15 dB 把峰值 −3.00 dBFS 的输入推到 +12.00 dBFS：超出满量程 12 dB。减 6 dB 只拿回 6 dB，还剩 +6.00 dBFS，所以<strong>照样削波</strong>。要回到满量程得衰减 12 dB——正好是“减 6 dB”的两倍。</p>
+    <dl class="readout">
+      <div><dt>只减 6 dB → 增益</dt><dd><b id="rd-cmp-gain">+9.0</b> <span class="unit">dB</span></dd></div>
+      <div><dt>只减 6 dB → 削波比例</dt><dd><b id="rd-cmp-clip">0.0</b> <span class="unit">%</span></dd></div>
+      <div><dt>只减 6 dB → 总谐波失真</dt><dd><b id="rd-cmp-thd">0.0</b> <span class="unit">%</span></dd></div>
+      <div><dt>回到满量程需要衰减</dt><dd><b id="rd-trim">-12.00</b> <span class="unit">dB</span></dd></div>
+    </dl>
+    <p class="verdict" id="rd-cmp-verdict">以当前增益计算中……</p>
+    <p>这就是增益分级（gain staging）要做的事：先量出真正的峰值余量，再决定在链路哪一级加多少增益。凭“削了就回退 6 dB”的动作，量出来的永远是猜的余量。</p>
+  </section>
+
+  <p class="note"><strong>这些数字不是设备实测。</strong>它们来自浏览器内的计算，而且是一个刻意简化的模型：信号 = 1 kHz 正弦 × 5 Hz 起伏包络 + 白噪（标准差约为正弦幅度的 6%），整体峰值归一化到 −3.00 dBFS；增益是逐样本乘一个因子；削波就是钳到 ±1 满量程；总谐波失真用 1 kHz 的 2–20 次谐波能量比基波能量（不含噪声本身与噪声互调，底噪大约给出 0.7% 的底数）。真实链路还有采样率、位深、量化、功放与扬声器的非线性，这里一概没有。</p>
+
+  <p class="back"><a href="/audio.html">← 返回音频知识线</a></p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var FS = 48000;          // 采样率
+  var N = 19200;           // 400 ms，恰好 400 个 1 kHz 周期 + 2 个 5 Hz 起伏周期（整周期，无频谱泄漏）
+  var F0 = 1000;           // 基波
+  var FM = 5;              // 起伏包络频率
+  var NOISE_SIGMA = 0.06;  // 噪声标准差（相对正弦幅度）
+  var SEED = 20220807;     // 固定种子：每次打开看到的波形一样
+  var INPUT_PEAK_DB = -3;  // 输入峰值归一化到此电平
+  var DEFAULT_GAIN_DB = 15;
+  var TRIM_DB = 6;         // “减 6 dB 就安全”里的那个 6
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildInput() {
+    var rnd = mulberry32(SEED);
+    var buf = new Float64Array(N);
+    var i;
+    for (i = 0; i < N; i++) {
+      var t = i / FS;
+      var env = 0.5 * (1 - Math.cos(2 * Math.PI * FM * t));
+      var noise = (rnd() * 2 - 1) * Math.sqrt(3) * NOISE_SIGMA;
+      buf[i] = env * Math.sin(2 * Math.PI * F0 * t) + noise;
+    }
+    var peak = 0;
+    for (i = 0; i < N; i++) {
+      var a = Math.abs(buf[i]);
+      if (a > peak) peak = a;
+    }
+    var target = Math.pow(10, INPUT_PEAK_DB / 20);
+    for (i = 0; i < N; i++) buf[i] *= target / peak;
+    return buf;
+  }
+
+  var INPUT = buildInput();
+
+  // Goertzel：只取 1 kHz 各次谐波所在的 20 个 bin，避免整段 FFT
+  function goertzelAmp(x, bin) {
+    var w = 2 * Math.PI * bin / x.length;
+    var coeff = 2 * Math.cos(w);
+    var s1 = 0, s2 = 0, i;
+    for (i = 0; i < x.length; i++) {
+      var s0 = x[i] + coeff * s1 - s2;
+      s2 = s1;
+      s1 = s0;
+    }
+    var re = s1 - s2 * Math.cos(w);
+    var im = s2 * Math.sin(w);
+    return 2 * Math.sqrt(re * re + im * im) / x.length;
+  }
+
+  function harmonicBin(h) {
+    return (h * F0 / FS) * N;
+  }
+
+  function linToDb(v) {
+    return v > 0 ? 20 * Math.log10(v) : -200;
+  }
+
+  function analyze(gainDb) {
+    var g = Math.pow(10, gainDb / 20);
+    var out = new Float64Array(N);
+    var clipped = 0, prePeak = 0, postPeak = 0, i;
+    for (i = 0; i < N; i++) {
+      var v = INPUT[i] * g;
+      var a = v < 0 ? -v : v;
+      if (a > prePeak) prePeak = a;
+      if (a > 1) clipped++;
+      var c = v > 1 ? 1 : (v < -1 ? -1 : v);
+      var ca = c < 0 ? -c : c;
+      if (ca > postPeak) postPeak = ca;
+      out[i] = c;
+    }
+    var fund = goertzelAmp(out, harmonicBin(1));
+    var sumSq = 0;
+    var harmonics = [];
+    for (var h = 2; h <= 20; h++) {
+      var amp = goertzelAmp(out, harmonicBin(h));
+      sumSq += amp * amp;
+      if (h <= 10) harmonics.push({ h: h, db: fund > 0 ? linToDb(amp / fund) : -200 });
+    }
+    return {
+      gainDb: gainDb,
+      clipPct: 100 * clipped / N,
+      prePeakDb: linToDb(prePeak),
+      postPeakDb: linToDb(postPeak),
+      thdPct: fund > 0 ? 100 * Math.sqrt(sumSq) / fund : 0,
+      harmonics: harmonics,
+      output: out
+    };
+  }
+
+  function fmtSigned(v, digits) {
+    var s = v >= 0 ? '+' : '-';
+    return s + Math.abs(v).toFixed(digits);
+  }
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function fitCanvas(cv, aspect) {
+    var holder = cv.parentNode;
+    var cssW = cv.clientWidth || (holder && holder.clientWidth) || 320;
+    var cssH = Math.max(80, Math.round(cssW * aspect));
+    cv.style.height = cssH + 'px';
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(cssW * dpr);
+    cv.height = Math.round(cssH * dpr);
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: cssW, h: cssH };
+  }
+
+  function drawWave(view, out) {
+    var ctx = view.ctx, w = view.w, h = view.h;
+    var mid = h / 2;
+    var amp = (h / 2) / 1.08;
+    function yOf(v) {
+      return mid - v * amp;
+    }
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#fbfcfd';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = '#e6ebf1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, mid);
+    ctx.lineTo(w, mid);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#e2b8b0';
+    ctx.beginPath();
+    ctx.moveTo(0, yOf(1));
+    ctx.lineTo(w, yOf(1));
+    ctx.moveTo(0, yOf(-1));
+    ctx.lineTo(w, yOf(-1));
+    ctx.stroke();
+    ctx.restore();
+
+    var cols = Math.max(1, Math.round(w));
+    var per = out.length / cols;
+    var x, i, i0, i1, mn, mx, isClip, v;
+    for (x = 0; x < cols; x++) {
+      i0 = Math.floor(x * per);
+      i1 = Math.floor((x + 1) * per);
+      if (i1 <= i0) i1 = i0 + 1;
+      mn = 2;
+      mx = -2;
+      isClip = false;
+      for (i = i0; i < i1 && i < out.length; i++) {
+        v = out[i];
+        if (v < mn) mn = v;
+        if (v > mx) mx = v;
+        if (v >= 1 || v <= -1) isClip = true;
+      }
+      if (mn > mx) continue;
+      ctx.strokeStyle = isClip ? '#cf3f2f' : '#3a6ea5';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, yOf(mx));
+      ctx.lineTo(x + 0.5, yOf(mn));
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#8a919b';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('+1', 4, yOf(1) - 3);
+    ctx.fillText('-1', 4, yOf(-1) + 12);
+  }
+
+  function drawHarmonics(view, st) {
+    var ctx = view.ctx, w = view.w, h = view.h;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#fbfcfd';
+    ctx.fillRect(0, 0, w, h);
+
+    var top = 14, bottom = h - 16;
+    var floorDb = -60;
+    var bars = [{ h: 1, db: 0 }].concat(st.harmonics);
+    var n = bars.length;
+    var padX = 6;
+    var slot = (w - 2 * padX) / n;
+    var barW = Math.max(4, Math.min(28, slot * 0.62));
+
+    ctx.strokeStyle = '#e6ebf1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, bottom + 0.5);
+    ctx.lineTo(w, bottom + 0.5);
+    ctx.stroke();
+
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    var i, cx, db, y;
+    for (i = 0; i < n; i++) {
+      cx = padX + slot * (i + 0.5);
+      db = Math.max(floorDb, Math.min(0, bars[i].db));
+      y = bottom - (bottom - top) * (db - floorDb) / (0 - floorDb);
+      ctx.fillStyle = i === 0 ? '#8fa8c4' : '#cf6b52';
+      ctx.fillRect(cx - barW / 2, y, barW, bottom - y);
+      ctx.fillStyle = '#8a919b';
+      ctx.fillText(String(bars[i].h), cx, bottom + 12);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8a919b';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('0 dB（基波）', 4, 11);
+  }
+
+  var slider = el('gain');
+  var rdGain = el('rd-gain');
+  var rdGainEcho = el('rd-gain-echo');
+  var rdInPeak = el('rd-in-peak');
+  var rdOutPre = el('rd-out-pre');
+  var rdOutPost = el('rd-out-post');
+  var rdClip = el('rd-clip');
+  var rdThd = el('rd-thd');
+  var rdTrim = el('rd-trim');
+  var rdCmpGain = el('rd-cmp-gain');
+  var rdCmpClip = el('rd-cmp-clip');
+  var rdCmpThd = el('rd-cmp-thd');
+  var rdVerdict = el('rd-cmp-verdict');
+  var waveCanvas = el('wave');
+  var harmonicsCanvas = el('harmonics');
+
+  var waveView = null, harmonicsView = null;
+
+  function verdictText(main, cmp) {
+    if (main.prePeakDb <= 0) {
+      return '当前增益没有让信号过载：削波比例为 0，峰值离满量程还有 ' + (-main.prePeakDb).toFixed(2) + ' dB。';
+    }
+    if (cmp.clipPct === 0) {
+      return '这个位置只减 6 dB 就够：削波前峰值回到 ' + fmtSigned(cmp.prePeakDb, 2) + ' dBFS，削波比例归零。';
+    }
+    return '只减 6 dB 后削波前峰值仍有 ' + fmtSigned(cmp.prePeakDb, 2) + ' dBFS，削波比例 ' + cmp.clipPct.toFixed(1)
+      + '%、总谐波失真 ' + cmp.thdPct.toFixed(1) + '%：仍在削波。要真正回到满量程，得衰减 ' + Math.abs(main.prePeakDb).toFixed(1) + ' dB。';
+  }
+
+  function render() {
+    var gainDb = Number(slider.value);
+    var main = analyze(gainDb);
+    var cmp = analyze(gainDb - TRIM_DB);
+    var trimDb = main.prePeakDb > 0 ? -main.prePeakDb : 0;
+
+    rdGain.textContent = fmtSigned(gainDb, 1);
+    rdGainEcho.textContent = fmtSigned(gainDb, 1);
+    rdInPeak.textContent = fmtSigned(INPUT_PEAK_DB, 2);
+    rdOutPre.textContent = fmtSigned(main.prePeakDb, 2);
+    rdOutPost.textContent = fmtSigned(main.postPeakDb, 2);
+    rdClip.textContent = main.clipPct.toFixed(1);
+    rdThd.textContent = main.thdPct.toFixed(1);
+    rdTrim.textContent = trimDb === 0 ? '0.00' : fmtSigned(trimDb, 2);
+    rdCmpGain.textContent = fmtSigned(gainDb - TRIM_DB, 1);
+    rdCmpClip.textContent = cmp.clipPct.toFixed(1);
+    rdCmpThd.textContent = cmp.thdPct.toFixed(1);
+    rdVerdict.textContent = verdictText(main, cmp);
+    rdOutPre.classList.toggle('alarm', main.prePeakDb > 0);
+    rdClip.classList.toggle('alarm', main.clipPct > 0);
+    rdThd.classList.toggle('alarm', main.thdPct > 1);
+
+    if (!waveView) waveView = fitCanvas(waveCanvas, 0.42);
+    if (!harmonicsView) harmonicsView = fitCanvas(harmonicsCanvas, 0.3);
+    drawWave(waveView, main.output);
+    drawHarmonics(harmonicsView, main);
+  }
+
+  var pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      render();
+    });
+  }
+
+  function refit() {
+    waveView = fitCanvas(waveCanvas, 0.42);
+    harmonicsView = fitCanvas(harmonicsCanvas, 0.3);
+    render();
+  }
+
+  slider.value = String(DEFAULT_GAIN_DB);
+  slider.addEventListener('input', schedule);
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', refit);
+  render();
+})();
+</script>
+</body>
+</html>
