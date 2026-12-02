@@ -97,8 +97,12 @@ chart: true # false (default), true
 
 ## => Paginate
 ##############################
-paginate: 20
-paginate_path: /page:num # don't change this unless for special need
+## 站点首页（index.html）现在是音频知识线，不再是文章流，因此关闭分页：
+## jekyll-paginate 会把 index.html 当模板逐页克隆，开着就会把首页复制成
+## /page2 … /page5 五份重复页面。全部文章改由 /archive.html 列全量（不分页）。
+## 若将来要做分页文章流，把它做成独立页面并把 paginate 指向该页面。
+# paginate: 20
+# paginate_path: /page:num # don't change this unless for special need
 
 
 ## => Sources

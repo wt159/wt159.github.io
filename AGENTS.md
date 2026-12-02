@@ -68,6 +68,14 @@ the built `_site/audio.html`, so it runs *after* a build. Exit codes: 0 pass,
 2 prerequisite or usage error — not built yet, missing data file, unknown
 argument.
 
+**Site homepage**: `index.html` is the audio line, not a post list. It and
+`audio.html` render the same `_includes/audio-line.html`, both from
+`_data/audio_line.json`. All posts live at `/archive.html` (full list, no
+pagination). Pagination is deliberately disabled in `_config.yml` —
+`jekyll-paginate` clones its template page, so leaving it on would publish
+duplicate copies of the homepage at `/page2`…`/pageN`. If pagination ever
+comes back, give it a dedicated page rather than the homepage.
+
 **CI and deployment**: the live site is built by GitHub Pages itself — the
 repo's Pages source is `master:/` with `build_type: legacy`, so every push to
 `master` triggers GitHub's own Jekyll build using the **root `_config.yml`**.
@@ -94,8 +102,8 @@ So a passing demo build says nothing about blog publication — verify with the
   `title` and `tags`. The root config supplies `layout: article` and TOC
   defaults, so a post need only override those when necessary.
 - Adding an audio post is a two-step edit: the post itself, plus its path
-  registered in the matching group of `_data/audio_line.json` — `/audio.html`
-  is generated from that file. `node tools/check-audio-line.js` catches a
+  registered in the matching group of `_data/audio_line.json` — the homepage
+  and `/audio.html` are generated from that file. `node tools/check-audio-line.js` catches a
   forgotten registration: it compares the registry to the posts whose `title`
   or `tags` hit the registry's `keywords`.
 - Put article images in `assets/images/` and reference them with site paths
@@ -163,7 +171,7 @@ Liquid into page scripts at Jekyll build time.
 - **custom.scss** — user overrides placeholder
 
 ### Content & Data
-- `_data/` — YAML files for authors, licenses, locale (i18n), navigation, and theme variables, plus `audio_line.json`: the audio-post registry that `/audio.html` renders. That one file is JSON on purpose, so the zero-dependency checker can `JSON.parse` it instead of carrying a YAML parser.
+- `_data/` — YAML files for authors, licenses, locale (i18n), navigation, and theme variables, plus `audio_line.json`: the audio-post registry that `index.html` (the homepage) and `/audio.html` both render. That one file is JSON on purpose, so the zero-dependency checker can `JSON.parse` it instead of carrying a YAML parser.
 - `_posts/` — personal technical blog posts, plus a few inherited samples
 - `docs/` — upstream theme documentation/demo site with its own configuration, collections, and include overrides copied into the root by CI
 - `test/` — minimal test site (used for smoke testing the theme)

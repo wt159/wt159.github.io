@@ -27,35 +27,5 @@ titles:
 key: page-audio
 ---
 
-{%- assign _audio_line = site.data.audio_line -%}
-
-<div class="audio-line">
-  <p class="audio-line__intro">音频文章按信号链排列：从声音与采样出发，一路到车载音频，最后是环境搭建这类前置条件。组内顺序是阅读顺序，不是发布时间顺序。</p>
-
-  {%- comment -%}演示入口全部来自数据文件的 demos 数组；数组为空时不渲染任何内容。{%- endcomment -%}
-  {%- if _audio_line.demos.size != 0 -%}
-  <section class="audio-line__demos" data-audio-demos>
-    <ul class="audio-line__demo-list">
-      {%- for _demo in _audio_line.demos -%}
-      <li class="audio-line__demo" data-audio-demo="{{ _demo.title }}"><a href="{{ _demo.url | relative_url }}" target="_blank" rel="noopener">{{ _demo.title }}</a></li>
-      {%- endfor -%}
-    </ul>
-  </section>
-  {%- endif -%}
-
-  {%- for _group in _audio_line.groups -%}
-  <section class="audio-line__group" data-audio-group="{{ _group.name }}">
-    <h2 class="audio-line__group-title">{{ _group.name }}</h2>
-    <ol class="audio-line__items">
-      {%- for _item in _group.items -%}
-      {%- assign _post = site.posts | where: "path", _item.path | first -%}
-      {%- if _post -%}
-      <li class="audio-line__item" data-audio-path="{{ _item.path }}"><a href="{{ _post.url }}">{{ _post.title }}</a></li>
-      {%- else -%}
-      <li class="audio-line__item audio-line__item--missing" data-audio-path="{{ _item.path }}">缺失：数据文件登记了这个路径，但站点里找不到对应文章 <code>{{ _item.path }}</code></li>
-      {%- endif -%}
-      {%- endfor -%}
-    </ol>
-  </section>
-  {%- endfor -%}
-</div>
+{%- comment -%}首页（index.html）与本页同内容；正文在 _includes/audio-line.html。{%- endcomment -%}
+{%- include audio-line.html -%}
