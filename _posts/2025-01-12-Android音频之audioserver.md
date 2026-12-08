@@ -3,29 +3,28 @@ title: Android音频之audioserver
 tags: Android Audio AAOS audioserver
 ---
 
-# Android 音频之 audioserver
+`audioserver` 管理音频设备的输入输出、音频路由、音量控制和音频焦点管理，**由 `init` 进程在系统启动时拉起**。它由两个模块组成：
 
-## 概述
-`audioserver` 是 Android 系统中负责管理音频功能的核心服务。它处理音频设备的输入输出、音频路由、音量控制、音频焦点管理等任务，是 Android 音频系统的关键组件之一。
+- `AudioFlinger`：音频数据的混合和输出，以及音效处理。
+- `AudioPolicyService`：音频策略管理（设备选择、路由规则）。
 
-## 组成模块
-- **AudioFlinger**：核心模块，负责音频数据的混合和输出,以及音效处理。
-- **AudioPolicyService**：负责音频策略管理（如设备选择、路由规则）。
+## 启动与源码
 
-## 启动过程
-`audioserver` 在 Android 系统启动时由 `init` 进程启动。它的启动脚本通常位于：
+启动脚本：
+
 ```
 /system/etc/init/audioserver.rc
 ```
-在启动脚本中，`audioserver` 会加载所需的共享库并启动相关服务。
 
-## 源码位置
+脚本里 `audioserver` 会加载所需的共享库并启动相关服务。
+
+源码位置：
 
 > frameworks/av/media/audioserver/audioserver.rc
 
 > frameworks/av/media/audioserver/main_audioserver.cpp
 
-## 源码流程
+源码流程：
 
 ```c++
 --> main()
@@ -43,7 +42,7 @@ tags: Android Audio AAOS audioserver
 ----> }
 ```
 
-`AudioFlinger` 和 `AudioPolicyService`之间相互调用，是靠 `libaudioclient.so`的`AudioSystem.cpp`中 `AudioSystem::get_audio_policy_service()` 和 `AudioSystem::get_audio_flinger()`函数,具体实现如下：
+`AudioFlinger` 和 `AudioPolicyService` 之间相互调用，靠 `libaudioclient.so` 的 `AudioSystem.cpp` 中 `AudioSystem::get_audio_policy_service()` 和 `AudioSystem::get_audio_flinger()` 函数，具体实现如下：
 
 ```c++
 // client singleton for AudioPolicyService binder interface
@@ -126,54 +125,45 @@ const sp<IAudioFlinger> AudioSystem::get_audio_flinger()
 ```
 
 ## 日志与调试
-### 查看日志
-`audioserver` 的日志可以通过 `logcat` 查看。使用以下命令过滤 `audioserver` 的日志：
+
+用 `logcat` 过滤 `audioserver` 的日志：
+
 ```bash
 adb logcat -s audioserver
 ```
-常见的日志标签包括：
-- `AudioFlinger`：音频混合和输出的日志。
-- `AudioPolicyService`：音频策略管理的日志。
-- `AudioEffect`：音频效果处理的日志。
 
-### 调试命令
-- **查看音频设备状态**：
-  ```bash
-  adb shell dumpsys media.audio_flinger
+常见的日志标签：`AudioFlinger`（音频混合和输出）、`AudioPolicyService`（音频策略管理）、`AudioEffect`（音频效果处理）。
+
+调试命令：
+
+```bash
+adb shell dumpsys media.audio_flinger
   ```
-- **查看音频策略**：
-  ```bash
-  adb shell dumpsys media.audio_policy
+
+```bash
+adb shell dumpsys media.audio_policy
   ```
-- **查看音频焦点状态**：
-  ```bash
-  adb shell dumpsys audio
+
+```bash
+adb shell dumpsys audio
   ```
 
 ## AudioFlinger
 
-## 概述
-`AudioFlinger` 是 Android 音频系统的核心组件之一，负责音频数据的混合和输出。它是 `audioserver` 的一部分，处理音频流的生命周期、音频数据的混合、音频设备的输出等任务。
+`AudioFlinger` 负责音频数据的混合和输出，是 `audioserver` 的一部分，处理音频流的生命周期、音频数据的混合、音频设备的输出：
 
-## 主要功能
-1. **音频流管理**：管理音频流的创建、销毁和生命周期。
-2. **音频数据混合**：将多个音频流的数据混合成一个输出流。
-3. **音频设备输出**：将混合后的音频数据输出到音频设备（如扬声器、耳机等）。
-4. **音频效果处理**：应用音频效果（如均衡器、重低音等）。
-5. **音频缓冲区管理**：管理音频数据的缓冲区，确保音频数据的连续性和低延迟。
+- 音频流管理：管理音频流的创建、销毁和生命周期。
+- 音频数据混合：把多个音频流的数据混合成一个输出流。
+- 音频设备输出：把混合后的音频数据输出到音频设备（扬声器、耳机等）。
+- 音频效果处理：应用音频效果（均衡器、重低音等）。
+- 音频缓冲区管理：管理音频数据的缓冲区，确保音频数据的连续性和低延迟。
 
-## 源码位置
+源码位置：
 
 > frameworks/av/services/audioflinger/AudioFlinger.h
 > frameworks/av/services/audioflinger/AudioFlinger.cpp
 
-## 源码流程
-
-### 1. **初始化**
-`AudioFlinger` 在 `audioserver` 启动时初始化, 它创建了音频HAL的工厂接口`mDevicesFactoryHal`，也创建了音效的工厂接口`mEffectsFactoryHal`。
-
-
-主要流程如下：
+`AudioFlinger` 在 `audioserver` 启动时初始化，它创建了**音频 HAL 的工厂接口** `mDevicesFactoryHal`，也创建了音效的工厂接口 `mEffectsFactoryHal`。主要流程如下：
 
 ```c++
 ----> AudioFlinger::instantiate();
@@ -207,31 +197,22 @@ adb logcat -s audioserver
 ----------> mDevicesFactoryHal->setCallbackOnce(mDevicesFactoryHalCallback);
 ```
 
----
-
 ## AudioPolicyService
 
-## 概述
-`AudioPolicyService` 是 Android 音频系统的核心组件之一，负责音频策略的管理。它是 `AudioServer` 的一部分，处理音频设备的选择、音频路由、音量控制、音频焦点管理等任务。
+`AudioPolicyService` 负责音频策略的管理，是 `AudioServer` 的一部分，处理音频设备的选择、音频路由、音量控制、音频焦点管理：
 
-## 主要功能
-1. **音频设备选择**：根据当前场景（如通话、媒体播放、导航）选择合适的音频设备。
-2. **音频路由**：动态调整音频路由，确保音频数据正确输出到目标设备。
-3. **音量控制**：管理系统音量、应用音量以及音量曲线。
-4. **音频焦点管理**：处理多个应用之间的音频焦点竞争（如音乐播放和导航提示音）。
-5. **音频策略管理**：根据设备状态（如插入耳机、连接蓝牙）调整音频策略。
+- 音频设备选择：根据当前场景（通话、媒体播放、导航）选择合适的音频设备。
+- 音频路由：动态调整音频路由，确保音频数据正确输出到目标设备。
+- 音量控制：管理系统音量、应用音量以及音量曲线。
+- 音频焦点管理：处理多个应用之间的音频焦点竞争（音乐播放和导航提示音）。
+- 音频策略管理：根据设备状态（插入耳机、连接蓝牙）调整音频策略。
 
-## 源码位置
+源码位置：
 
 > frameworks/av/services/audiopolicy/AudioPolicyService.h
 > frameworks/av/services/audiopolicy/AudioPolicyService.cpp
 
-## 源码流程
-
-### 1. **初始化**
-`AudioPolicyService` 在 `AudioServer` 启动时初始化。
-
-主要流程如下：
+`AudioPolicyService` 在 `AudioServer` 启动时初始化。主要流程如下：
 
 ```c++
 --> AudioPolicyService::instantiate()
@@ -252,18 +233,16 @@ adb logcat -s audioserver
 ------> mSensorPrivacyPolicy = new SensorPrivacyPolicy(this);
 ```
 
-### 初始化流程详细介绍
+### 配置文件获取流程
 
-#### 配置文件获取流程
-
-获取配置文件`audio_policy_configuration.xml`路径,会依次查找.路径如下:
+获取配置文件 `audio_policy_configuration.xml` 路径，会依次查找：
 
 * `/odm/etc`
 * `/vendor/etc/audio`
 * `/vendor/etc`
 * `/system/etc`
 
-配置文件中默认会有四个module,具体如下:
+配置文件中默认会有四个 module：
 
 * `<module name="primary" halVersion="3.0">`
 * `<module name="a2dp" halVersion="2.0">`
@@ -283,7 +262,7 @@ adb logcat -s audioserver
 --------> deserializeAudioPolicyFile(audioPolicyXmlConfigFile, &config);
 ```
 
-#### 配置文件解析流程
+### 配置文件解析流程
 
 ```c++
 --> deserializeAudioPolicyFile(audioPolicyXmlConfigFile, &config);
@@ -311,7 +290,7 @@ adb logcat -s audioserver
 --> config.setSource(audioPolicyXmlConfigFile);
 ```
 
-#### Engine加载
+### Engine 加载
 
 ```c++
 --> apm->initialize();
@@ -329,14 +308,14 @@ adb logcat -s audioserver
 ----> mEngine->setObserver(this);
 ```
 
-#### module加载
+### module 加载
 
-这部分负责遍历配置文件解析出来的`Module`，然后通过`IBinder`调用到`AudioFlinger`里面，，.下面有几个重要的点：
+这部分负责遍历配置文件解析出来的 `Module`，然后通过 `IBinder` 调用到 `AudioFlinger` 里面。下面有几个重要的点：
 
-* `mHwModulesAll`的赋值，是在 `AudioPolicyManager` 构造函数时作为引用传给了`AudioPolicyConfig mConfig`,在解析完时通过`config->setHwModules(modules)`赋值的。
-* ` mDevicesFactoryHal->openDevice(name, &dev)` 这个调用是调用到了音频HAL的 `adev_open` 函数, 并创建了 `AudioHwDevice` 。
-* `outHwDev->openOutputStream()` 这个调用是调用的音频HAL的 `adev_open_output_stream` 函数, 并创建了播放线程`PlaybackThread`，然后在线程里面创建了音频混音器`AudioMixer`和输出槽`AudioStreamOutSink`.
-* `inHwHal->openOutputStream()` 这个调用是调用的音频HAL的 `adev_open_input_stream` 函数, 并创建了采集线程`RecordThread`,然后在线程里面创建了输入源`AudioStreamInSource`。
+* `mHwModulesAll` 的赋值，是在 `AudioPolicyManager` 构造函数时作为引用传给了 `AudioPolicyConfig mConfig`，在解析完时通过 `config->setHwModules(modules)` 赋值的。
+* `mDevicesFactoryHal->openDevice(name, &dev)` 这个调用是调用到了音频 HAL 的 `adev_open` 函数，并创建了 `AudioHwDevice`。
+* `outHwDev->openOutputStream()` 这个调用是调用的音频 HAL 的 `adev_open_output_stream` 函数，并创建了**播放线程 `PlaybackThread`**，然后在线程里面创建了音频混音器 `AudioMixer` 和输出槽 `AudioStreamOutSink`。
+* `inHwHal->openOutputStream()` 这个调用是调用的音频 HAL 的 `adev_open_input_stream` 函数，并创建了**采集线程 `RecordThread`**，然后在线程里面创建了输入源 `AudioStreamInSource`。
 
 ```c++
 --> apm->initialize();
@@ -409,5 +388,3 @@ adb logcat -s audioserver
 --------> }
 ------> }
 ```
-
----

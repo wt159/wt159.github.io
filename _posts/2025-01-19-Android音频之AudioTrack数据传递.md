@@ -3,12 +3,7 @@ title: Android音频之AudioTrack数据传递
 tags: Android Audio AudioTrack audio_track_cblk_t
 ---
 
-## **Android音频之AudioTrack数据传递**
-# Android音频之AudioTrack数据传递
-
-## 概述
-
-Android中的AudioTrack是一个用于设备声音播放的基础类。它通过与AudioFlinger互动，将应用端数据传送到音频硬件进行播放。本文将从数据传递的角度，解析AudioTrack如何实现数据之间的流转。
+Android中的AudioTrack是一个用于设备声音播放的基础类。它通过与AudioFlinger互动，将应用端数据**传送到音频硬件进行播放**。
 
 ## 主要组件
 
@@ -28,7 +23,7 @@ Android中的AudioTrack是一个用于设备声音播放的基础类。它通过
 
 ## AudioTrack数据传递流程
 
-1. **audioserver**
+audioserver 侧：
 
 ```c++
 AudioFlinger::PlaybackThread::threadLoop();
@@ -98,20 +93,20 @@ AudioFlinger::PlaybackThread::threadLoop();
 ---> return bytesWritten;
 ```
 
-1. **初始化**
+1. 初始化
    - 应用端创建`AudioTrack`实例，并通过JNI连接到AudioFlinger。
    - AudioFlinger创建对应的音频通道，并创建共享内存。
 
-2. **数据写入和读取**
+2. 数据写入和读取
    - 应用端通过`AudioTrackClientProxy`将音频数据写入共享内存。
    - AudioFlinger通过`AudioTrackServerProxy`读取数据，将它传送到硬件。
 
-3. **播放过程中的同步**
-   - `AudioTrackClientProxy`和`AudioTrackServerProxy`通过互相调用`obtainBuffer`和`releaseBuffer`，确保数据不会重叠或者丢失。
+3. 播放过程中的同步
+   - `AudioTrackClientProxy`和`AudioTrackServerProxy`通过互相调用`obtainBuffer`和`releaseBuffer`，**确保数据不会重叠或者丢失**。
 
 ## 示例代码
 
-以下代码例给出了如何通过`AudioTrackClientProxy`和`AudioTrackServerProxy`进行数据传递。
+`AudioTrackClientProxy`和`AudioTrackServerProxy`的数据传递示例：
 
 ```cpp
 #include <iostream>
