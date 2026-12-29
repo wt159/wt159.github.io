@@ -6,6 +6,7 @@
 <title>16-bit 双路混音链路对比</title>
 <style>
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
@@ -79,6 +80,7 @@
   .legend__key { display: inline-flex; align-items: center; gap: 6px; }
   .legend__swatch { width: 18px; height: 0; border-top: 2px solid #2563eb; }
   .legend__swatch--ref { border-top: 2px solid #b9c2cc; }
+  .legend__swatch--raw { border-top: 2px dashed #d97706; }
   .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; padding: 0; }
   .readout { min-width: 0; }
   .readout dt { margin: 0 0 2px; font-size: .82rem; color: #5b6470; }
@@ -187,9 +189,10 @@
     <h2>输出叠加波形</h2>
     <canvas id="wave" width="640" height="200" role="img" aria-label="当前链路输出的叠加波形，与线性叠加参考对照"></canvas>
     <div class="legend">
-      <span class="legend__key"><span class="legend__swatch"></span>链路输出</span>
+      <span class="legend__key"><span class="legend__swatch"></span>链路输出（实际写出值）</span>
+      <span class="legend__key" id="rawLegendKey" hidden><span class="legend__swatch legend__swatch--raw"></span>未钳位公式值（仅 [4] 显示）</span>
       <span class="legend__key"><span class="legend__swatch legend__swatch--ref"></span>线性叠加参考 a + b</span>
-      <span>窗口：第 10 ms 起 4 ms，虚线为满量程 ±1.0</span>
+      <span id="waveWindowNote">窗口：第 10 ms 起 4 ms，两条横线为满量程 ±1.0</span>
     </div>
   </section>
 
@@ -298,7 +301,7 @@
       id: '4',
       label: '[4] contra (a²+b²)/(a+b)',
       formula: 'v = trunc((a² + b²) / (a + b))（int64，a + b = 0 时 v = 0），钳到 ±32767 / −32768',
-      note: '反调和平均：b 很小时以 −1 的增益反相混入；a + b 趋近 0 时发散顶满上下限。它是「形式对称但结构错误」的标本，判据三条全不通过。',
+      note: '反调和平均：b 很小时以 −1 的增益反相混入；a + b 趋近 0 时公式值爆冲到数十倍满量程再异号翻转，随后被 ±32767 硬钳成平顶——所以下方蓝线看起来像方波（橙色虚线是未被硬钳前的公式值）。它是「形式对称但结构错误」的标本，判据三条全不通过。',
       clampKind: '算法钳位',
       clampNote: '触到 int16 上下限的样本数；a + b 过零附近大量发散样本被截平'
     },
@@ -485,6 +488,7 @@
     var n = a.length;
     var y = new Float64Array(n);
     var clamps = 0;
+    var raw4 = id === '4' ? new Float64Array(n) : null;
     var i, v, s1, s2;
     if (id === '1') {
       for (i = 0; i < n; i++) {
@@ -509,6 +513,7 @@
         s1 = a[i];
         s2 = b[i];
         v = (s1 + s2) === 0 ? 0 : Math.trunc((s1 * s1 + s2 * s2) / (s1 + s2));
+        raw4[i] = v * LSB;
         if (v > INT16_MAX) { v = INT16_MAX; clamps++; } else if (v < INT16_MIN) { v = INT16_MIN; clamps++; }
         y[i] = v * LSB;
       }
@@ -536,7 +541,7 @@
     } else if (id === '12') {
       for (i = 0; i < n; i++) y[i] = (2 / Math.PI) * Math.atan((Math.PI / 2) * (a[i] + b[i]) * LSB);
     }
-    return { y: y, clamps: clamps };
+    return { y: y, clamps: clamps, raw: raw4 };
   }
 
   function measure(y, inputs) {
@@ -593,6 +598,7 @@
       run = runChain(id, inputs);
       result.chains[id] = {
         y: run.y,
+        raw: run.raw || null,
         clamps: run.clamps,
         gainAvgDb: run.gainAvgDb,
         gainMinDb: run.gainMinDb,
@@ -616,6 +622,8 @@
     clampsNote: document.getElementById('clampsNote'),
     peak: document.getElementById('peak'),
     peakNote: document.getElementById('peakNote'),
+    rawLegendKey: document.getElementById('rawLegendKey'),
+    waveWindowNote: document.getElementById('waveWindowNote'),
     residual: document.getElementById('residual'),
     limiterReadout: document.getElementById('limiterReadout'),
     limiterGain: document.getElementById('limiterGain'),
@@ -748,7 +756,20 @@
     ui.clamps.textContent = String(current.clamps);
     ui.clampsNote.textContent = chain.clampKind + '：' + chain.clampNote;
     ui.peak.textContent = dbfsText(metrics.peakDb);
-    ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
+    if (selectedChain === '4' && current.raw) {
+      var rawPk = 0;
+      for (var ri = 0; ri < current.raw.length; ri++) {
+        var av = current.raw[ri] < 0 ? -current.raw[ri] : current.raw[ri];
+        if (av > rawPk) rawPk = av;
+      }
+      ui.peakNote.textContent = '已硬钳输出峰；未钳位公式峰达 ' + rawPk.toFixed(1) + ' 倍满量程（' + dbfsText(20 * Math.log10(rawPk)) + '）';
+      ui.rawLegendKey.hidden = false;
+      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 4 ms；橙虚线为钳位前公式值，蓝线为实际输出，纵轴对数刻度';
+    } else {
+      ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
+      ui.rawLegendKey.hidden = true;
+      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 4 ms，两条横线为满量程 ±1.0';
+    }
     ui.residual.textContent = residualText(metrics.residualDb);
     if (selectedChain === '9') {
       ui.limiterReadout.hidden = false;
@@ -848,9 +869,6 @@
     var padTop = 12;
     var padBottom = 16;
     var plotHeight = cssHeight - padTop - padBottom;
-    var yFor = function (value) {
-      return padTop + plotHeight * (0.5 - value / 2.4);
-    };
     var start = Math.round(SAMPLE_RATE * PLOT_START_SECONDS);
     var span = Math.round(SAMPLE_RATE * PLOT_SPAN_SECONDS);
     var end = Math.min(start + span, result.baseline.length);
@@ -859,6 +877,70 @@
       return count > 1 ? (k / (count - 1)) * cssWidth : 0;
     };
 
+    var drawLine = function (samples, yMap, color, width, dash, breakOnRefSign) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      for (var k = 0; k < count; k++) {
+        var py = yMap(samples[start + k]);
+        // 相邻两点的 a+b 异号说明中间跨过了极点，画成斜线会伪造一条穿过 0 的连线，断开各自画渐近支
+        var crossPole = k > 0 && breakOnRefSign &&
+          ((result.baseline[start + k - 1] < 0 && result.baseline[start + k] > 0) ||
+           (result.baseline[start + k - 1] > 0 && result.baseline[start + k] < 0));
+        if (k === 0 || crossPole) ctx.moveTo(xFor(k), py);
+        else ctx.lineTo(xFor(k), py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+
+    var current = result.chains[selectedChain];
+    if (selectedChain === '4' && current.raw) {
+      // [4] 在未钳位公式值过零发散（可达数十倍满量程），硬钳后的 y 全是 ±1 平顶。
+      // 用对称对数纵轴（asinh，拐点在满量程 1.0）把 ±1 附近和数十倍尖峰同时放进同一画面。
+      var maxAbs = 4;
+      for (var i = 0; i < count; i++) {
+        var ar = Math.abs(current.raw[start + i]);
+        if (ar > maxAbs) maxAbs = ar;
+      }
+      var norm = function (v) {
+        return Math.asinh(v) / Math.asinh(maxAbs);
+      };
+      var yLog = function (v) {
+        return padTop + plotHeight * (0.5 - norm(v) * 0.5);
+      };
+      // 网格与标注：先画 ±1 实线（实线高度位置），0 用虚线
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#e4e8ec';
+      ctx.beginPath();
+      ctx.moveTo(0, yLog(1)); ctx.lineTo(cssWidth, yLog(1));
+      ctx.moveTo(0, yLog(-1)); ctx.lineTo(cssWidth, yLog(-1));
+      ctx.stroke();
+      ctx.strokeStyle = '#c7cdd4';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, yLog(0)); ctx.lineTo(cssWidth, yLog(0));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#7b848f';
+      ctx.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('+1.0', 2, yLog(1) - 3);
+      ctx.fillText('0', 2, yLog(0) + 11);
+      ctx.fillText('−1.0', 2, yLog(-1) + 11);
+      ctx.fillText('窗口内峰值 ±' + maxAbs.toFixed(1) + '×满量程（对数刻度）', Math.max(60, cssWidth - 182), 11);
+
+      // 层序：先画未钳位公式值（橙虚线），再画线性参考 a+b（灰线），最后画实际输出 y（蓝实线压在最上层）
+      drawLine(current.raw, yLog, '#d97706', 1.5, [4, 3], true);
+      drawLine(result.baseline, yLog, '#b9c2cc', 1.4);
+      drawLine(current.y, yLog, '#2563eb', 2.2);
+      return;
+    }
+
+    // 其余链路沿用线性刻度（±1.2 满屏），不在 trace 内部做 ±1.2 假截平：超出画面的峰交给 canvas 边界裁剪
+    var yFor = function (value) {
+      return padTop + plotHeight * (0.5 - value / 2.4);
+    };
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#e4e8ec';
     ctx.beginPath();
@@ -881,21 +963,8 @@
     ctx.fillText('+1.0', 2, yFor(1) - 3);
     ctx.fillText('−1.0', 2, yFor(-1) + 11);
 
-    var trace = function (samples, color, width) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      for (var k = 0; k < count; k++) {
-        var value = samples[start + k];
-        if (value > 1.2) value = 1.2; else if (value < -1.2) value = -1.2;
-        if (k === 0) ctx.moveTo(xFor(k), yFor(value));
-        else ctx.lineTo(xFor(k), yFor(value));
-      }
-      ctx.stroke();
-    };
-
-    trace(result.baseline, '#b9c2cc', 1.5);
-    trace(result.chains[selectedChain].y, '#2563eb', 1.8);
+    drawLine(result.baseline, yFor, '#b9c2cc', 1.5);
+    drawLine(current.y, yFor, '#2563eb', 1.8);
   }
 
   function render() {
