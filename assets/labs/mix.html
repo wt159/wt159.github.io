@@ -125,12 +125,14 @@
     cursor: pointer;
   }
   .preset:active { background: #eaf1ff; }
+  .status-pass { color: #1c6b3a; }
+  .status-fail { color: #a32020; font-weight: 600; }
 </style>
 </head>
 <body>
 <main>
   <h1>16-bit 双路混音链路对比</h1>
-  <p class="lead">同一对正弦输入分别过九条混音链路：波形、匹配增益、削波样本数、峰值电平、双音互调残差一起变。主线看点是 [3]「防削波」公式一次都不削波，却能比削掉几千个样本的 [1] 更脏；后加的 [4] contra、[7] 三次、[10] μ 律、[12] arctan 补全非单调发散标本、软削波三兄弟与放大族对照。</p>
+  <p class="lead">同一对正弦输入分别过十条混音链路：波形、匹配增益、削波样本数、峰值电平、双音互调残差一起变。主线看点是 [3]「防削波」公式一次都不削波，却能比削掉几千个样本的 [1] 更脏；[4] contra、[7] 三次、[10] μ 律、[12] arctan 补全非单调发散标本、软削波三兄弟与放大族对照；[5] 采样峰限幅与 [9] 真峰值限幅并排，回答「为什么限幅器还要看样本间峰」。</p>
 
   <p class="note">本页所有数字都在浏览器里当场算出（简化模型：48 kHz、1 s 稳态双音，默认 1 kHz + 1.5 kHz 各 −4 dBFS），<strong>不是设备实测</strong>。文章的台架数据见正文 §九，它和本页投影的关系写在读数区末尾。</p>
 
@@ -219,6 +221,11 @@
         <dt>限幅增益</dt>
         <dd><span id="limiterGain">…</span><small>平均 / 最小，用于区分「骑乘式压缩」与「算法削波」</small></dd>
       </div>
+      <div class="readout" id="tpLimitReadout" hidden>
+        <dt>输出真峰值（ceiling −1 dBTP）</dt>
+        <dd id="tpLimit"></dd>
+        <small id="tpLimitNote">…</small>
+      </div>
     </dl>
     <p class="finding" id="finding"></p>
     <p class="footer-note" id="calibration"></p>
@@ -231,11 +238,11 @@
     <div class="basis">
       <p id="basisVerdict"></p>
       <p class="footer-note">文章只定义了这三条判据，正文里没有逐链路的「通过 / 不通过」表（全文「不通过」零次）。上表是<strong>按这三条判据对该链路公式推导</strong>得出的结论，不是文章原文的判定；推导依据写在下面。</p>
-      <p class="footer-note">判据二最容易被忽略：[9] 有记忆，逐样本「输入增大输出不回头」严格讲不成立，这里按「增益只衰减 + 输出有界（ceiling −1 dBTP）」判；判据三按渐近性质判，tanh 这类「原点附近只是接近线性」的曲线不因此不合格（[7] 三次与 [12] arctan 同样按渐近判通过，但它们没有恒等透传段，见各自推导）。</p>
+      <p class="footer-note">判据二最容易被忽略：[5] 与 [9] 有记忆，逐样本「输入增大输出不回头」严格讲不成立，这里按「增益只衰减 + 输出有界（ceiling −1 dBTP）」判；判据三按渐近性质判，tanh 这类「原点附近只是接近线性」的曲线不因此不合格（[7] 三次与 [12] arctan 同样按渐近判通过，但它们没有恒等透传段，见各自推导）。</p>
       <p class="footer-note">这三条判据界定的是<strong>软削波曲线</strong>的范畴，矩阵里的红格要按链路的身份读：[4] contra 三条全红，指的是非单调、过零发散、原点无统一增益这三个结构性缺陷；[10] μ 律判据一绿、判据二三红，指的是它属于电话压扩的「放大族对照」，本来就不在软削波范畴内，红格不表示对数律在自己的压扩用途上算错。同理，「通过」也不是安全背书——[3] 三条全绿，互调残差照样比 [1] 差。</p>
     </div>
     <details open id="derivation">
-      <summary>九条链路的推导依据</summary>
+      <summary>十条链路的推导依据</summary>
       <div class="basis" id="basisList"></div>
     </details>
   </section>
@@ -268,7 +275,11 @@
   // 「削得更少、失真更大」才在读数上直接看得见。文章条件由一个预设按钮一键切回。
   var PRESETS = [
     { id: 'demo', label: '演示默认条件（1 kHz + 1.5 kHz，各 −4 dBFS）', input: { freq1: 1000, freq2: 1500, amp1Db: -4, amp2Db: -4, phase1: 0, phase2: 0 } },
-    { id: 'article', label: '切到文章的双音条件（各 0 dBFS）', input: { freq1: 1000, freq2: 1500, amp1Db: 0, amp2Db: 0, phase1: 0, phase2: 0 } }
+    { id: 'article', label: '切到文章的双音条件（各 0 dBFS）', input: { freq1: 1000, freq2: 1500, amp1Db: 0, amp2Db: 0, phase1: 0, phase2: 0 } },
+    // 真峰值试金石：8 kHz + 10 kHz 各 0 dBFS 时，[5] 只看采样点峰值，把离散采样点全压在 −1.000 dBFS，
+    // 但采样点之间的插值曲线尖顶冲到 −0.62 dBTP（超 −1 dBTP ceiling）；[9] 看真峰值，把采样点退到 −1.38 dBFS，
+    // 插值曲线尖顶恰好落在 −1.0 dBTP。窗口取 0.5 ms 时曲线峰值与整秒读数一致。
+    { id: 'truepeak', label: '真峰值试金石（8 kHz + 10 kHz，各 0 dBFS）', input: { freq1: 8000, freq2: 10000, amp1Db: 0, amp2Db: 0, phase1: 0, phase2: 0 } }
   ];
 
   var DEFAULT_INPUT = PRESETS[0].input;
@@ -304,6 +315,14 @@
       note: '反调和平均：b 很小时以 −1 的增益反相混入；a + b 趋近 0 时公式值爆冲到数十倍满量程再异号翻转，随后被 ±32767 硬钳成平顶——所以下方蓝线看起来像方波（橙色虚线是未被硬钳前的公式值）。它是「形式对称但结构错误」的标本，判据三条全不通过。',
       clampKind: '算法钳位',
       clampNote: '触到 int16 上下限的样本数；a + b 过零附近大量发散样本被截平'
+    },
+    {
+      id: '5',
+      label: '[5] float + 前瞻限幅（采样峰）',
+      formula: 'x = (a + b)/32768 → 5 ms 前瞻窗内取采样点 |x| 最大值 → 目标 ceiling 10^(−1/20) → 增益只降不升平滑后乘 x（兜底钳位）',
+      note: '与 [9] 共用同一套前瞻增益引擎，唯一差别是检测域看「采样点峰值 |x|」而不是「4× 插值真峰值」。在默认 1 kHz + 1.5 kHz 下它与 [9] 几乎重合；点上方「真峰值试金石」切到 8 kHz + 10 kHz，图里的蓝色圆点是实际采样点（全部压在 −1.0 dBFS 绿线以内），但连接圆点的蓝色插值曲线尖顶冲到了绿线之外（真峰值约 −0.6 dBTP）——采样点没超，不代表重建波形没超；切到 [9] 看圆点和曲线一起退回绿线内。',
+      clampKind: '兜底钳位',
+      clampNote: '这里统计的是保底钳位，不是算法削波——限幅器靠增益工作'
     },
     {
       id: '6',
@@ -360,7 +379,8 @@
     '4': { monotone: false, bounded: false, origin: false, basis: '[4] 三条全不通过，对应文章 §6.4 的三处缺陷：① ∂f/∂b = (b² + 2ab − a²)/(a + b)²，在 b = 0 处等于 −1，固定 a 增大 b 输出反而下降，非单调；② a + b → 0 时分子不趋零、分母趋零而发散（如 a = 10000、b = −9999 直接顶满），钳位前的 |v/(a + b)| 无上界，页面实测的 max g 只是被钳到 ±1 后的下界；③ 沿不同方向趋近原点时相对线性参照 a + b 的增益不同——沿 b = 0 有 f = a、g = f/(a + b) → 1，而沿 b = a 有 f = a、a + b = 2a、g = 0.5，沿 b = −0.5a 有 f = 1.25a、a + b = 0.5a、g = 2.5，不存在统一的小信号增益 g → 1。' },
     '6': { monotone: true, bounded: true, origin: true, basis: '[6] y′ = sech²(k(x − 0.5)) > 0 且 |y| < |x|；|x| ≤ 0.5 段 y = x 恒等，故 g ≡ 1；上界 0.5 + 1/k = 1。三条都通过，且第三条是恒等透传（强于渐近）。' },
     '7': { monotone: true, bounded: true, origin: true, basis: '[7] 在 |x| ≤ 1 内 f′(x) = 1 − x² ≥ 0 单调不减（端点斜率归零，C0），|x| > 1 恒为 ±2/3，故单调有界；g(x) = 1 − x²/3 ≤ 1 处处不放大。第三条按渐近判：x → 0 时 g(x) → 1（注意 |x| > 0 时 g < 1，没有恒等透传段，比 [6] 弱但满足文章 §三判据三）。' },
-    '9': { monotone: true, bounded: true, origin: true, basis: '[9] 有记忆：单调按「增益只衰减不放大 + 输出有界」判，增益计算机的三个分支均满足 y_G ≤ x_G，另有显式钳位兜底；小信号不触发限幅，增益 → 1。故三条通过。' },
+    '5': { monotone: true, bounded: true, origin: true, basis: '[5] 与 [9] 共用同一套前瞻增益引擎：目标增益取 min(1, ceiling / 窗口采样点峰)，只降不升，输出有界（另有 ±1 兜底钳位），故按「增益只衰减 + 输出有界」判三条均通过。注意：判据三的「小信号增益 → 1」按输入包络本身不超 ceiling 的物理含义判；这套判据只约束「不把波形削坏」，不承诺「样本间真峰值一定低于 −1 dBTP」——那要看检测域是采样峰还是真峰值（切到「真峰值试金石」预设对比 [5] 与 [9] 的输出真峰值）。' },
+    '9': { monotone: true, bounded: true, origin: true, basis: '[9] 与 [5] 同一套前瞻增益引擎，差别在窗口峰取自 4× 插值真峰值而非采样点绝对值：增益只衰减不放大、输出有界，故按「增益只衰减 + 输出有界」判三条均通过；小信号不触发限幅，增益 → 1。' },
     '10': { monotone: true, bounded: false, origin: false, basis: '[10] F(x) = ln(1 + 255|x|)/ln 256：严格单调且 |F(x)| ≤ 1，判据一通过。但除端点外全程 |F(x)| > |x|（原点斜率 255/ln256 ≈ 46.0，+33.25 dB），小信号不但不透传反而放大 46 倍，判据二、三不通过。这是文章 §6.7 定义的「放大族对照」：按压扩律定义本就如此，不是软削波。' },
     '12': { monotone: true, bounded: true, origin: true, basis: '[12] f(x) = (2/π)·arctan((π/2)x)，α = π/2 使原点斜率 f′(0) = (2/π)·α = 1。f′(x) = 1/(1 + (αx)²) > 0 严格单调，渐近界 ±1 永不触及故有界；因 x ≠ 0 时 1 + (αx)² > 1 积分后恒有 |f(x)| < |x|，不放大。判据三按 g → 1 渐近通过，但同样没有恒等透传段（这也是它在默认 −4 dBFS 下互调残差比 [6] 差的原因）。' }
   };
@@ -389,13 +409,17 @@
     return x < 0 ? -y : y;
   }
 
+  // 1 秒整数 Hz 正弦信号以 1 s（n 个样本）严格为周期；若端点重复最后一个样本，会在数组首尾拼接处
+  // 人为造出跳变，使真峰值估计把假尖峰算进去。这里按周期延拓取邻域样本（正弦频率在页面上始终为整数 Hz）。
   function sampleAt(x, i) {
-    if (i < 0) return x[0];
-    if (i > x.length - 1) return x[x.length - 1];
+    var n = x.length;
+    if (!n) return 0;
+    i %= n;
+    if (i < 0) i += n;
     return x[i];
   }
 
-  // 4× 过采样真峰值估计：Catmull-Rom 三次插值代替文章 §4.5 的 48 阶 4 相 FIR（简化模型）
+  // 4× 过采样真峰值估计：Catmull-Rom 三次插值（页面简化估计器；上游文章 §4.5 台架用 48 阶 4 相 FIR）
   function peakNear(x, i) {
     var x0 = sampleAt(x, i - 1);
     var x1 = sampleAt(x, i);
@@ -422,12 +446,12 @@
     return peak;
   }
 
-  function runLimiter(x) {
+  function runLimiter(x, samplePeakMode) {
     var n = x.length;
     var look = Math.round(SAMPLE_RATE * LOOKAHEAD_SECONDS);
     var oversampled = new Float64Array(n);
     var i;
-    for (i = 0; i < n; i++) oversampled[i] = peakNear(x, i);
+    for (i = 0; i < n; i++) oversampled[i] = samplePeakMode ? (x[i] < 0 ? -x[i] : x[i]) : peakNear(x, i);
 
     // 前瞻窗口峰的滑动最大值（单调队列）
     var queue = new Int32Array(n + 1);
@@ -526,10 +550,10 @@
         if (x7 > 1) { y[i] = 2 / 3; clamps++; } else if (x7 < -1) { y[i] = -2 / 3; clamps++; }
         else y[i] = x7 - (x7 * x7 * x7) / 3;
       }
-    } else if (id === '9') {
+    } else if (id === '5' || id === '9') {
       var x = new Float64Array(n);
       for (i = 0; i < n; i++) x[i] = (a[i] + b[i]) * LSB;
-      var limited = runLimiter(x);
+      var limited = runLimiter(x, id === '5');
       return { y: limited.y, clamps: limited.clamps, gainAvgDb: limited.gainAvgDb, gainMinDb: limited.gainMinDb };
     } else if (id === '10') {
       var ax10, den10 = Math.log(256);
@@ -611,6 +635,16 @@
 
   var PLOT_START_SECONDS = 0.01;
   var PLOT_SPAN_SECONDS = 0.004;
+  var PLOT_HF_SPAN_SECONDS = 0.0005; // 高频预设画 0.5 ms（8/12 kHz 下 4 或 6 个周期，能看清采样点之间的峰）
+
+  function plotSpanSeconds() {
+    if (!lastResult) return PLOT_SPAN_SECONDS;
+    return Math.max(lastResult.input.freq1, lastResult.input.freq2) > 4000 ? PLOT_HF_SPAN_SECONDS : PLOT_SPAN_SECONDS;
+  }
+
+  function plotSpanMs() {
+    return plotSpanSeconds() * 1000;
+  }
 
   var ui = {
     chains: document.getElementById('chains'),
@@ -627,6 +661,9 @@
     residual: document.getElementById('residual'),
     limiterReadout: document.getElementById('limiterReadout'),
     limiterGain: document.getElementById('limiterGain'),
+    tpLimitReadout: document.getElementById('tpLimitReadout'),
+    tpLimit: document.getElementById('tpLimit'),
+    tpLimitNote: document.getElementById('tpLimitNote'),
     finding: document.getElementById('finding'),
     calibration: document.getElementById('calibration'),
     criteria: document.getElementById('criteria'),
@@ -756,6 +793,7 @@
     ui.clamps.textContent = String(current.clamps);
     ui.clampsNote.textContent = chain.clampKind + '：' + chain.clampNote;
     ui.peak.textContent = dbfsText(metrics.peakDb);
+    var spanMsText = plotSpanMs().toFixed(1).replace(/\.0$/, '');
     if (selectedChain === '4' && current.raw) {
       var rawPk = 0;
       for (var ri = 0; ri < current.raw.length; ri++) {
@@ -764,18 +802,34 @@
       }
       ui.peakNote.textContent = '已硬钳输出峰；未钳位公式峰达 ' + rawPk.toFixed(1) + ' 倍满量程（' + dbfsText(20 * Math.log10(rawPk)) + '）';
       ui.rawLegendKey.hidden = false;
-      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 4 ms；橙虚线为钳位前公式值，蓝线为实际输出，纵轴对数刻度';
+      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 ' + spanMsText + ' ms；橙虚线为钳位前公式值，蓝线为实际输出，纵轴对数刻度';
     } else {
       ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
       ui.rawLegendKey.hidden = true;
-      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 4 ms，两条横线为满量程 ±1.0';
+      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 ' + spanMsText + ' ms' + (selectedChain === '5' || selectedChain === '9' ? '；蓝圆点为采样点、蓝曲线为插值重建、红点为超 −1 dBTP 的样本间尖峰' : '，两条横线为满量程 ±1.0');
     }
     ui.residual.textContent = residualText(metrics.residualDb);
-    if (selectedChain === '9') {
+    if (selectedChain === '5' || selectedChain === '9') {
       ui.limiterReadout.hidden = false;
       ui.limiterGain.textContent = dbText(current.gainAvgDb, 1) + ' / ' + dbText(current.gainMinDb, 1);
+      var tpDb = metrics.truePeakDb;
+      var tpOk = tpDb <= -0.95; // 0.05 dB 数值容差（Catmull-Rom 简化估计器固有微差）
+      var spanNote = (selectedChain === '5' ? '[9]' : '[5]') + ' 在同输入下的输出真峰值为 ' + dbtpText(lastResult.chains[selectedChain === '5' ? '9' : '5'].metrics.truePeakDb);
+      ui.tpLimitReadout.hidden = false;
+      ui.tpLimit.innerHTML = '';
+      var valueSpan = document.createElement('span');
+      valueSpan.className = tpOk ? 'status-pass' : 'status-fail';
+      valueSpan.textContent = dbtpText(tpDb);
+      ui.tpLimit.appendChild(valueSpan);
+      ui.tpLimitNote.innerHTML = '';
+      var stateSpan = document.createElement('span');
+      stateSpan.className = tpOk ? 'status-pass' : 'status-fail';
+      stateSpan.textContent = tpOk ? '达标（未超 −1 dBTP）' : '超标（高于 −1 dBTP）';
+      ui.tpLimitNote.appendChild(stateSpan);
+      ui.tpLimitNote.appendChild(document.createTextNode('。' + spanNote + '；按本页 Catmull-Rom 估计器读数（非 48 阶 FIR 台架表）。'));
     } else {
       ui.limiterReadout.hidden = true;
+      ui.tpLimitReadout.hidden = true;
     }
   }
 
@@ -816,7 +870,7 @@
     var parts = [];
     parts.push('[3]「防削波」公式削波 ' + three.clamps + ' 个样本，互调残差 ' + residualText(three.metrics.residualDb) + '；');
     parts.push('[1] 硬饱和削波 ' + one.clamps + ' 个样本，互调残差 ' + residualText(one.metrics.residualDb) + '。');
-    if (one.clamps > 0 && isFinite(one.metrics.residualDb) && three.metrics.residualDb > one.metrics.residualDb) {
+    if (one.clamps > 0 && isFinite(one.metrics.residualDb) && three.metrics.residualDb > one.metrics.residualDb + 0.05) {
       parts.push('一次都不削波的 [3] 反而脏 ' + minus((three.metrics.residualDb - one.metrics.residualDb).toFixed(1)) + ' dB——钳位次数只统计触到上下限的样本，对「波形整体被改了多少」一无所知。');
     } else if (one.clamps === 0) {
       parts.push('当前设置下 [1] 一次都没碰到上下限，退化成完全线性的参照系（残差 −∞），[3] 的压缩却随电平一直在。');
@@ -824,17 +878,19 @@
       parts.push('当前设置下 [3] 的互调残差没有比 [1] 差：把幅度从 0 dBFS 往下拉，[1] 先变干净，[3] 不会。');
     }
     parts.push('这个不对称才是重点：[1] 只在超过满量程之后才失真，电平一降就彻底干净；[3] 的失真与电平无关。');
-    parts.push('[9] 真峰值限幅的输出真峰值落在 ' + dbtpText(result.chains['9'].metrics.truePeakDb) + '（ceiling 取 −1 dBTP）。');
+    var f5 = result.chains['5'].metrics.truePeakDb;
+    var f9 = result.chains['9'].metrics.truePeakDb;
+    parts.push('[5] 采样峰限幅与 [9] 真峰值限幅：两者的采样点输出峰值分别为 ' + dbfsText(result.chains['5'].metrics.peakDb) + ' 和 ' + dbfsText(result.chains['9'].metrics.peakDb) + '（ceiling 均取 −1 dBTP，兜底钳位分别为 ' + result.chains['5'].clamps + ' 和 ' + result.chains['9'].clamps + ' 次），但输出真峰值分别是 ' + dbtpText(f5) + ' 与 ' + dbtpText(f9) + (f5 - f9 > 0.05 ? '——采样点都没超，样本间峰却超了 ' + minus((f5 + 1).toFixed(2)) + ' dB，这就是 [9] 存在的理由。' : '——当前正弦频率较低，采样峰与样本间峰几乎重合，两者没有拉开差距；点「真峰值试金石」预设可放大这个差距。'));
     parts.push('注意口径：本页算的是双音互调残差（文章 §4.4）；文章里那个 4.9 dB 的差距是节目素材上的波形残差（−27.9 vs −23.0 dB），不是同一个数。');
     ui.finding.textContent = parts.join('');
   }
 
   function renderCalibration() {
     ui.calibration.textContent =
-      '本页数字全部是浏览器内的计算/演示，不是设备实测。对照口径：文章 §九 的台架数据（8 秒节目素材、响度对齐 −18 dBFS）是钳位 3309 / 0 / 0 / 0 / 3，匹配增益 −8.6 / −2.7 / −8.1 / −8.4 / −5.4 dB，互调残差 −12.1 / −95.1 / −12.9 / −13.0 / −79.7 dB（这组台架对照按顺序只列原五条 [1] / [2] / [3] / [6] / [9]）。' +
+      '本页数字全部是浏览器内的计算/演示，不是设备实测。对照口径：文章 §九 的台架数据（8 秒节目素材、响度对齐 −18 dBFS）是钳位 3309 / 0 / 0 / 27 / 3，匹配增益 −8.6 / −2.7 / −8.1 / −8.4 / −5.5 / −0.4 dB，互调残差 −12.1 / −95.1 / −12.9 / −13.0 / −80.8 / −79.7 dB（这组台架对照按顺序列六条 [1] / [2] / [3] / [6] / [5] / [9]，其中 [5] 的 −80.8 dB 互调残差与 27 次安全钳位取自文章 §九主表 float + 前瞻限幅行）。' +
       '本页的互调残差沿用文章 §4.4 的双音口径，所以在文章的双音条件（各 0 dBFS，点上面的预设切过去）下，[1] / [2] / [3] / [6] 的投影会落在 −12.1 / −95.2 / −12.9 / −13.0 dB，与文章表里的数对得上；其中 [3] 比 [1] 反而低 0.8 dB——在这条双音测试上「防削波」公式并不比硬饱和脏，文章那个 4.9 dB 的差距来自另一列（节目素材上的波形残差）。' +
-      '新增四条在同样 0 dBFS 双音下的互调残差投影为 [4] −1.4 / [7] −10.0 / [10] −5.8 / [12] −13.2 dB，与文章互调残差列一致。' +
-      '[2] 的残差是 C 整数除法向零截断带来的舍入噪声，不是算法失真；[9] 在稳态双音下增益几乎恒定，常数增益被残差度量吸收，所以读数极低。';
+      '后补链路的互调残差在同样 0 dBFS 双音下的投影为 [4] −1.4 / [7] −10.0 / [10] −5.8 / [12] −13.2 dB（与文章互调残差列一致）；[5] 在稳态正弦双音下残差同样低至 −260 dB 以下（数值底噪）。' +
+      '[2] 的残差来自 C 整数除法向零截断；[5] 与 [9] 在稳态正弦双音下增益几乎恒定，常数增益被残差度量吸收，所以两者的差异要看输出真峰值，不要看互调残差。真峰值口径提醒：本页 [5] 与 [9] 的检测和读数统一用页面内置的 Catmull-Rom 插值估计器（与文章 §4.5 的 48 阶 FIR 台架口径不同）。在「真峰值试金石」预设下，文章台架若按 48 阶 FIR 和原始算法跑（--no-match）同样得到 [5] 真峰值超标（约 −0.6 dBTP）、[9] 守在 −1 dBTP 的结论；只是上游 [5] 的采样点安全钳位会在波形上留下平顶，而本页简化限幅器靠一阶平滑增益。';
   }
 
   function renderBasisVerdict() {
@@ -870,7 +926,7 @@
     var padBottom = 16;
     var plotHeight = cssHeight - padTop - padBottom;
     var start = Math.round(SAMPLE_RATE * PLOT_START_SECONDS);
-    var span = Math.round(SAMPLE_RATE * PLOT_SPAN_SECONDS);
+    var span = Math.max(2, Math.round(SAMPLE_RATE * plotSpanSeconds()));
     var end = Math.min(start + span, result.baseline.length);
     var count = end - start;
     var xFor = function (k) {
@@ -941,6 +997,7 @@
     var yFor = function (value) {
       return padTop + plotHeight * (0.5 - value / 2.4);
     };
+    var isLimiter = selectedChain === '5' || selectedChain === '9';
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#e4e8ec';
     ctx.beginPath();
@@ -962,6 +1019,65 @@
     ctx.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText('+1.0', 2, yFor(1) - 3);
     ctx.fillText('−1.0', 2, yFor(-1) + 11);
+
+    if (isLimiter) {
+      // 画出 −1 dBTP ceiling（0.891）绿线；折线改为与 truePeakOf 完全一致的 Catmull-Rom 插值曲线（16 子步/样本），
+      // 这样蓝线就是「真峰值读数所量的那条曲线」，红圈直接标出冲出绿线的样本间尖顶位置。
+      var ceilY = TRUE_PEAK_CEILING;
+      ctx.strokeStyle = '#16a34a';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, yFor(ceilY));
+      ctx.lineTo(cssWidth, yFor(ceilY));
+      ctx.moveTo(0, yFor(-ceilY));
+      ctx.lineTo(cssWidth, yFor(-ceilY));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#15803d';
+      ctx.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('ceiling ±0.891（−1 dBTP）', Math.max(60, cssWidth - 148), yFor(ceilY) - 4);
+
+      drawLine(result.baseline, yFor, '#b9c2cc', 1.4);
+
+      var SUB = span <= 48 ? 16 : 4;
+      var curvePts = [];
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (var ck = 0; ck <= (count - 1) * SUB; ck++) {
+        var samplePos = start + ck / SUB;
+        var si = Math.floor(samplePos), st = samplePos - si;
+        var sx0 = sampleAt(current.y, si - 1), sx1 = sampleAt(current.y, si), sx2 = sampleAt(current.y, si + 1), sx3 = sampleAt(current.y, si + 2);
+        var cv = 0.5 * (2 * sx1 + (sx2 - sx0) * st + (2 * sx0 - 5 * sx1 + 4 * sx2 - sx3) * st * st + (3 * sx1 - 3 * sx2 + sx3 - sx0) * st * st * st);
+        var px = xFor(ck / SUB), py = yFor(cv);
+        curvePts.push({ x: px, y: py, val: cv, inRange: py >= 2 && py <= cssHeight - 2 });
+        if (ck === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // 离散采样点圆点
+      ctx.fillStyle = '#2563eb';
+      for (var sk = 0; sk < count; sk++) {
+        var sx = xFor(sk), sy = yFor(current.y[start + sk]);
+        if (sy < 2 || sy > cssHeight - 2) continue;
+        ctx.beginPath();
+        ctx.arc(sx, sy, span <= 48 ? 3 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 超出 ±ceiling 的插值点标红色小点，直观指出样本间过冲位置
+      ctx.fillStyle = '#dc2626';
+      for (var rp = 0; rp < curvePts.length; rp++) {
+        var pt = curvePts[rp];
+        if (Math.abs(pt.val) > ceilY + 1e-4 && pt.inRange) {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return;
+    }
 
     drawLine(result.baseline, yFor, '#b9c2cc', 1.5);
     drawLine(current.y, yFor, '#2563eb', 1.8);
@@ -1012,6 +1128,10 @@
   }
 
   function applyInput(input) {
+    // 高频试金石预设超出默认滑块上限 4000 Hz：按需放宽，切回低频预设时恢复 4000，避免低频挤在滑轨左侧一小段
+    var needMax = Math.max(4000, input.freq1, input.freq2);
+    controls.freq1.max = String(needMax);
+    controls.freq2.max = String(needMax);
     controls.freq1.value = input.freq1;
     controls.freq2.value = input.freq2;
     controls.amp1.value = input.amp1Db;
