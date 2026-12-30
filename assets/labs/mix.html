@@ -266,6 +266,8 @@
   var LSB = 1 / 32768;
   var TARGET_RMS = Math.pow(10, -18 / 20);
   var TRUE_PEAK_CEILING = Math.pow(10, -1 / 20);
+  // 真峰值判定容差：状态卡「是否超 ceiling」与波形红点共用同一阈值，避免卡片说达标、图上却画红点
+  var TP_TOL = 1e-4;
   var LOOKAHEAD_SECONDS = 0.005;
   var ATTACK_SECONDS = 0.001;
   var RELEASE_SECONDS = 0.08;
@@ -706,6 +708,14 @@
     return levelText(value, 1, 'dBTP');
   }
 
+  function dbtpPreciseText(value) {
+    return levelText(value, 2, 'dBTP');
+  }
+
+  function isOverCeiling(linearPeak) {
+    return linearPeak > TRUE_PEAK_CEILING * Math.pow(10, TP_TOL / 20);
+  }
+
   function residualText(value) {
     if (!isFinite(value)) return '−∞ dB';
     if (value < -120) return '≈ −∞ dB';
@@ -804,22 +814,27 @@
       ui.rawLegendKey.hidden = false;
       ui.waveWindowNote.textContent = '窗口：第 10 ms 起 ' + spanMsText + ' ms；橙虚线为钳位前公式值，蓝线为实际输出，纵轴对数刻度';
     } else {
-      ui.peakNote.textContent = '采样峰；真峰值 ' + dbtpText(metrics.truePeakDb);
+      ui.peakNote.textContent = '采样峰；真峰值 ' + (selectedChain === '5' || selectedChain === '9' ? dbtpPreciseText(metrics.truePeakDb) : dbtpText(metrics.truePeakDb));
       ui.rawLegendKey.hidden = true;
-      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 ' + spanMsText + ' ms' + (selectedChain === '5' || selectedChain === '9' ? '；蓝圆点为采样点、蓝曲线为插值重建、红点为超 −1 dBTP 的样本间尖峰' : '，两条横线为满量程 ±1.0');
+      var isLimChain = selectedChain === '5' || selectedChain === '9';
+      ui.waveWindowNote.textContent = '窗口：第 10 ms 起 ' + spanMsText + ' ms' + (isLimChain ? '；蓝圆点为采样点、蓝曲线为插值重建、红点为超 −1 dBTP 的样本间尖峰' : '；蓝折线连接离散采样点，两条横线为满量程 ±1.0');
     }
     ui.residual.textContent = residualText(metrics.residualDb);
     if (selectedChain === '5' || selectedChain === '9') {
       ui.limiterReadout.hidden = false;
       ui.limiterGain.textContent = dbText(current.gainAvgDb, 1) + ' / ' + dbText(current.gainMinDb, 1);
       var tpDb = metrics.truePeakDb;
-      var tpOk = tpDb <= -0.95; // 0.05 dB 数值容差（Catmull-Rom 简化估计器固有微差）
-      var spanNote = (selectedChain === '5' ? '[9]' : '[5]') + ' 在同输入下的输出真峰值为 ' + dbtpText(lastResult.chains[selectedChain === '5' ? '9' : '5'].metrics.truePeakDb);
+      // 以输出插值峰值线性幅度与 ceiling 比较（TP_TOL 容差），与波形红点判定严格同一条件
+      var otherId = selectedChain === '5' ? '9' : '5';
+      var otherTpDb = result.chains[otherId].metrics.truePeakDb;
+      var tpOk = !isOverCeiling(Math.pow(10, tpDb / 20));
+      var otherOk = !isOverCeiling(Math.pow(10, otherTpDb / 20));
+      var spanNote = (otherId === '9' ? '[9]' : '[5]') + ' 在同输入下的输出真峰值为 ' + dbtpPreciseText(otherTpDb) + '（' + (otherOk ? '达标' : '超标') + '）';
       ui.tpLimitReadout.hidden = false;
       ui.tpLimit.innerHTML = '';
       var valueSpan = document.createElement('span');
       valueSpan.className = tpOk ? 'status-pass' : 'status-fail';
-      valueSpan.textContent = dbtpText(tpDb);
+      valueSpan.textContent = dbtpPreciseText(tpDb);
       ui.tpLimit.appendChild(valueSpan);
       ui.tpLimitNote.innerHTML = '';
       var stateSpan = document.createElement('span');
@@ -880,17 +895,28 @@
     parts.push('这个不对称才是重点：[1] 只在超过满量程之后才失真，电平一降就彻底干净；[3] 的失真与电平无关。');
     var f5 = result.chains['5'].metrics.truePeakDb;
     var f9 = result.chains['9'].metrics.truePeakDb;
-    parts.push('[5] 采样峰限幅与 [9] 真峰值限幅：两者的采样点输出峰值分别为 ' + dbfsText(result.chains['5'].metrics.peakDb) + ' 和 ' + dbfsText(result.chains['9'].metrics.peakDb) + '（ceiling 均取 −1 dBTP，兜底钳位分别为 ' + result.chains['5'].clamps + ' 和 ' + result.chains['9'].clamps + ' 次），但输出真峰值分别是 ' + dbtpText(f5) + ' 与 ' + dbtpText(f9) + (f5 - f9 > 0.05 ? '——采样点都没超，样本间峰却超了 ' + minus((f5 + 1).toFixed(2)) + ' dB，这就是 [9] 存在的理由。' : '——当前正弦频率较低，采样峰与样本间峰几乎重合，两者没有拉开差距；点「真峰值试金石」预设可放大这个差距。'));
+    var g5Min = result.chains['5'].gainMinDb;
+    var g9Min = result.chains['9'].gainMinDb;
+    var bothIdle = g5Min > -0.01 && g9Min > -0.01;
+    var tailNote;
+    if (f5 - f9 > 0.05) {
+      tailNote = f5 > -1 ? '——采样点都没超，样本间峰却超了 ' + minus((f5 + 1).toFixed(2)) + ' dB，这就是 [9] 存在的理由。' : '——两条链都触发了衰减，[5] 只按采样点限幅所以压得更少（峰值更高、样本间峰也更高），[9] 按样本间真峰值压到了 −1 dBTP 以内。';
+    } else if (bothIdle) {
+      tailNote = '——当前电平下两链都未触发限幅（增益均为 1），输出就是原始 a + b，自然没有差别；要看到真峰值分歧需把电平推到触发线以上。';
+    } else {
+      tailNote = '——当前电平或频率下两链的样本间峰差异不明显；点「真峰值试金石」预设（8 kHz + 10 kHz）可放大这个差距。';
+    }
+    parts.push('[5] 采样峰限幅与 [9] 真峰值限幅：两者的采样点输出峰值分别为 ' + dbfsText(result.chains['5'].metrics.peakDb) + ' 和 ' + dbfsText(result.chains['9'].metrics.peakDb) + '（ceiling 均取 −1 dBTP，兜底钳位分别为 ' + result.chains['5'].clamps + ' 和 ' + result.chains['9'].clamps + ' 次），输出真峰值分别是 ' + dbtpText(f5) + ' 与 ' + dbtpText(f9) + tailNote);
     parts.push('注意口径：本页算的是双音互调残差（文章 §4.4）；文章里那个 4.9 dB 的差距是节目素材上的波形残差（−27.9 vs −23.0 dB），不是同一个数。');
     ui.finding.textContent = parts.join('');
   }
 
   function renderCalibration() {
     ui.calibration.textContent =
-      '本页数字全部是浏览器内的计算/演示，不是设备实测。对照口径：文章 §九 的台架数据（8 秒节目素材、响度对齐 −18 dBFS）是钳位 3309 / 0 / 0 / 27 / 3，匹配增益 −8.6 / −2.7 / −8.1 / −8.4 / −5.5 / −0.4 dB，互调残差 −12.1 / −95.1 / −12.9 / −13.0 / −80.8 / −79.7 dB（这组台架对照按顺序列六条 [1] / [2] / [3] / [6] / [5] / [9]，其中 [5] 的 −80.8 dB 互调残差与 27 次安全钳位取自文章 §九主表 float + 前瞻限幅行）。' +
+      '本页数字全部是浏览器内的计算/演示，不是设备实测。对照口径：文章 §九 的台架数据（8 秒节目素材、响度对齐 −18 dBFS）按链路顺序 [1] / [2] / [3] / [5] / [6] / [9] 排列，分别为：钳位 3309 / 0 / 0 / 27 / 0 / 3 次，匹配增益 −8.6 / −2.7 / −8.1 / −5.5 / −8.4 / −5.4 dB，互调残差 −12.1 / −95.1 / −12.9 / −80.8 / −13.0 / −79.7 dB。' +
       '本页的互调残差沿用文章 §4.4 的双音口径，所以在文章的双音条件（各 0 dBFS，点上面的预设切过去）下，[1] / [2] / [3] / [6] 的投影会落在 −12.1 / −95.2 / −12.9 / −13.0 dB，与文章表里的数对得上；其中 [3] 比 [1] 反而低 0.8 dB——在这条双音测试上「防削波」公式并不比硬饱和脏，文章那个 4.9 dB 的差距来自另一列（节目素材上的波形残差）。' +
-      '后补链路的互调残差在同样 0 dBFS 双音下的投影为 [4] −1.4 / [7] −10.0 / [10] −5.8 / [12] −13.2 dB（与文章互调残差列一致）；[5] 在稳态正弦双音下残差同样低至 −260 dB 以下（数值底噪）。' +
-      '[2] 的残差来自 C 整数除法向零截断；[5] 与 [9] 在稳态正弦双音下增益几乎恒定，常数增益被残差度量吸收，所以两者的差异要看输出真峰值，不要看互调残差。真峰值口径提醒：本页 [5] 与 [9] 的检测和读数统一用页面内置的 Catmull-Rom 插值估计器（与文章 §4.5 的 48 阶 FIR 台架口径不同）。在「真峰值试金石」预设下，文章台架若按 48 阶 FIR 和原始算法跑（--no-match）同样得到 [5] 真峰值超标（约 −0.6 dBTP）、[9] 守在 −1 dBTP 的结论；只是上游 [5] 的采样点安全钳位会在波形上留下平顶，而本页简化限幅器靠一阶平滑增益。';
+      '后补链路的互调残差在同样 0 dBFS 双音下的投影为 [4] −1.4 / [7] −10.0 / [10] −5.8 / [12] −13.2 dB（与文章互调残差列一致）；[5] 在稳态正弦双音下残差低于 −260 dB（浮点数值底噪，非听感含义上的差异）。' +
+      '[2] 的残差来自 C 整数除法向零截断；[5] 与 [9] 在稳态正弦双音下增益几乎恒定，常数增益被残差度量吸收，所以两者的差异要看输出真峰值，不要看互调残差。真峰值口径提醒：本页 [5] 与 [9] 的检测和读数统一用页面内置的 Catmull-Rom 插值估计器（与文章 §4.5 的 48 阶 FIR 台架口径不同），且页面限幅器起控按固定步长线性逼近目标增益、释放按指数回升，无 pregain、安全钳位在 ±1；上游 src/limiter.c 起控与释放都是一阶指数逼近（atk 1 ms）、钳位上限为 ceiling 0.891251 并带 pregain = 1/√2。因此本页「真峰值试金石」预设下 [5] 为 −0.6 dBTP 的读数只在页面简化模型内部成立：上游自带双音测试是 1 kHz + 1.5 kHz（各 0 dBFS，--sec 2 --no-match），按 48 阶 FIR 测得 [5] 与 [9] 的 dBTP 均为 −1.0 dBTP（安全钳位分别为 8 次和 2 次），不能直接拿上游原程序复现本页的 −0.6 dBTP。';
   }
 
   function renderBasisVerdict() {
@@ -1066,11 +1092,11 @@
         ctx.fill();
       }
 
-      // 超出 ±ceiling 的插值点标红色小点，直观指出样本间过冲位置
+      // 超出 ±ceiling 的插值点标红色小点，直观指出样本间过冲位置（判据与状态卡共用 isOverCeiling）
       ctx.fillStyle = '#dc2626';
       for (var rp = 0; rp < curvePts.length; rp++) {
         var pt = curvePts[rp];
-        if (Math.abs(pt.val) > ceilY + 1e-4 && pt.inRange) {
+        if (isOverCeiling(Math.abs(pt.val)) && pt.inRange) {
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, 2.1, 0, Math.PI * 2);
           ctx.fill();
